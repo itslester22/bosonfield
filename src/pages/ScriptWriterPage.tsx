@@ -193,7 +193,7 @@ export const ScriptWriterPage: React.FC = () => {
         let audioUrl = '';
 
         if (isGradio) {
-          const gradioBase = kokoroUrl.split('/api/')[0];
+          const gradioBase = kokoroUrl.split('/api/')[0].replace(/\/+$/, '');
           const mappedVoice = mapToGradioVoice(kokoroVoice);
 
           const response = await fetch(`${gradioBase}/api/predict`, {
@@ -335,7 +335,7 @@ export const ScriptWriterPage: React.FC = () => {
           let audioUrl = '';
 
           if (isGradio) {
-            const gradioBase = kokoroUrl.split('/api/')[0];
+            const gradioBase = kokoroUrl.split('/api/')[0].replace(/\/+$/, '');
             const mappedVoice = mapToGradioVoice(kokoroVoice);
             
             const response = await fetch(`${gradioBase}/api/predict`, {
