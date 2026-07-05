@@ -16,6 +16,8 @@ import {
 } from 'lucide-react';
 import { getProxyUrl } from '../api/client';
 import { useSettingsStore } from '../store/useSettingsStore';
+import { useProjectStore } from '../store/useProjectStore';
+import { useCharacterStore } from '../store/useCharacterStore';
 import { toast } from 'sonner';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -312,6 +314,10 @@ const TypingIndicator: React.FC = () => (
 
 // ─── Main ChatPage ─────────────────────────────────────────────────────────────
 const ChatPage: React.FC = () => {
+  const activeProject = useProjectStore((s) => s.activeProject);
+  const characters = useCharacterStore((s) => s.characters);
+  const [includeProjectContext, setIncludeProjectContext] = useState(true);
+
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [images, setImages] = useState<ImageAttachment[]>([]);
@@ -444,8 +450,42 @@ const ChatPage: React.FC = () => {
     };
 
     // Construct full messages array for API
+    let finalSystemPrompt = systemPrompt;
+    if (includeProjectContext && activeProject) {
+      const projectCharNames = characters
+        .filter((c) => activeProject.characterIds.includes(c.id))
+        .map((c) => `@${c.alias} (${c.name}: ${c.description || 'No description'})`)
+        .join(', ');
+
+      const sceneSummaries = activeProject.scenes
+        .map((s) => {
+          let summary = `Scene ${s.sceneNumber} (${s.storyBeat}): Setting="${s.setting || 'N/A'}", Action="${s.action || 'N/A'}", Mood="${s.mood || 'N/A'}"`;
+          if (s.script) {
+            summary += `, Narration/Script="${s.script.narration || 'N/A'}"`;
+            if (s.script.soundEffects && s.script.soundEffects.length > 0) {
+              summary += `, SFX=[${s.script.soundEffects.join(', ')}]`;
+            }
+          }
+          return summary;
+        })
+        .join('\n');
+
+      finalSystemPrompt += `
+
+CURRENT ACTIVE PROJECT CONTEXT:
+- Project Name: "${activeProject.name}"
+- Description/Concept: "${activeProject.description || 'No description provided'}"
+- Content Category: "${activeProject.category || 'N/A'}"
+- Story Theme: "${activeProject.theme || 'N/A'}"
+- Platform: "${activeProject.platform || 'N/A'}"
+- Cast / Characters: [${projectCharNames || 'No characters assigned'}]
+- Storyboard Scenes:
+${sceneSummaries || 'No scenes detailed yet'}
+`;
+    }
+
     const apiMessages: any[] = [
-      { role: 'system', content: systemPrompt },
+      { role: 'system', content: finalSystemPrompt },
       ...messages.map((m) => ({
         role: m.role,
         content: buildContent(m),
@@ -542,6 +582,7 @@ const ChatPage: React.FC = () => {
         }
         .chat-textarea:focus { outline: none; }
         .chat-textarea::placeholder { color: var(--text-muted); }
+        .project-context-label:hover { border-color: var(--accent-primary) !important; }
       `}</style>
 
       {/* ── Header ── */}
@@ -614,6 +655,71 @@ const ChatPage: React.FC = () => {
           )}
         </div>
       </div>
+
+      {/* ── Active Project Context Banner ── */}
+      {activeProject ? (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            padding: '12px 16px',
+            background: 'linear-gradient(135deg, rgba(124, 58, 237, 0.08), rgba(99, 102, 241, 0.08))',
+            border: '1px solid rgba(124, 58, 237, 0.2)',
+            borderRadius: 'var(--radius-md)',
+            marginTop: '16px',
+            fontSize: '13px',
+            color: 'var(--text-primary)',
+            backdropFilter: 'blur(8px)',
+            boxShadow: 'var(--shadow-sm)',
+            transition: 'all 0.3s ease',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <span style={{ fontSize: '18px', display: 'flex', alignItems: 'center' }}>🎬</span>
+            <div>
+              <span style={{ color: 'var(--text-muted)', fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'block', fontWeight: 700 }}>Connected Project</span>
+              <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{activeProject.name}</span>
+              <span style={{ fontSize: '11px', color: 'var(--text-muted)', marginLeft: '8px' }}>({activeProject.category || 'Draft'})</span>
+            </div>
+          </div>
+          <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', userSelect: 'none', background: 'var(--bg-tertiary)', padding: '6px 12px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)', transition: 'all 0.15s' }} className="project-context-label">
+            <input
+              type="checkbox"
+              checked={includeProjectContext}
+              onChange={(e) => setIncludeProjectContext(e.target.checked)}
+              style={{
+                accentColor: 'var(--accent-primary)',
+                width: '14px',
+                height: '14px',
+                margin: 0,
+                cursor: 'pointer',
+              }}
+            />
+            <span style={{ fontSize: '12px', fontWeight: 500, color: 'var(--text-secondary)' }}>Include project data</span>
+          </label>
+        </div>
+      ) : (
+        <div
+          style={{
+            padding: '12px 16px',
+            background: 'var(--bg-secondary)',
+            border: '1px solid var(--border-subtle)',
+            borderRadius: 'var(--radius-md)',
+            marginTop: '16px',
+            fontSize: '13px',
+            color: 'var(--text-muted)',
+            textAlign: 'center',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '8px',
+          }}
+        >
+          <span>ℹ️</span>
+          <span>No active project selected. Choose a project from the header to discuss it in this chat.</span>
+        </div>
+      )}
 
       {/* ── System prompt (collapsible) ── */}
       <details
@@ -720,12 +826,20 @@ const ChatPage: React.FC = () => {
             </div>
             {/* Quick starters */}
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', justifyContent: 'center', marginTop: '8px' }}>
-              {[
-                'Write a viral TikTok hook',
-                'Analyze this image for visual style',
-                'Generate 5 video concepts for Gen Z',
-                'Write a narration script',
-              ].map((prompt) => (
+              {(activeProject
+                ? [
+                    `Review setting & style for "${activeProject.name}"`,
+                    `Suggest SFX/audio details for scenes in "${activeProject.name}"`,
+                    `Draft visual prompts for scenes in "${activeProject.name}"`,
+                    `Brainstorm rising action / conflict for "${activeProject.name}"`,
+                  ]
+                : [
+                    'Write a viral TikTok hook',
+                    'Analyze this image for visual style',
+                    'Generate 5 video concepts for Gen Z',
+                    'Write a narration script',
+                  ]
+              ).map((prompt) => (
                 <button
                   key={prompt}
                   onClick={() => setInput(prompt)}
