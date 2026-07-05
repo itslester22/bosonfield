@@ -12,7 +12,7 @@ import { Modal } from '../components/common/Modal';
 import { Badge } from '../components/common/Badge';
 import { LoadingSpinner } from '../components/common/LoadingSpinner';
 import { CopyButton } from '../components/common/CopyButton';
-import { Sparkles, RefreshCw, FileText, CheckCircle2, AlertTriangle, Play, HelpCircle, Volume2, VolumeX, Pause } from 'lucide-react';
+import { Sparkles, RefreshCw, FileText, CheckCircle2, AlertTriangle, Play, HelpCircle, Volume2, VolumeX, Pause, Download } from 'lucide-react';
 import { toast } from 'sonner';
 import { aiClient } from '../api/client';
 import { SceneScript, NarrationStyle } from '../types/script';
@@ -34,6 +34,7 @@ export const ScriptWriterPage: React.FC = () => {
   const [isPlayingTTS, setIsPlayingTTS] = useState<boolean>(false);
   const [isPausedTTS, setIsPausedTTS] = useState<boolean>(false);
   const [isPlayingFullScript, setIsPlayingFullScript] = useState<boolean>(false);
+  const [sceneAudioUrls, setSceneAudioUrls] = useState<Record<number, string>>({});
 
   // Local Kokoro API configurations
   const [useLocalKokoro, setUseLocalKokoro] = useState<boolean>(() => {
@@ -332,6 +333,8 @@ export const ScriptWriterPage: React.FC = () => {
           audioUrl = URL.createObjectURL(blob);
         }
         
+        setSceneAudioUrls((prev) => ({ ...prev, [activeSceneIndex]: audioUrl }));
+
         if (activeAudio) {
           activeAudio.pause();
         }
@@ -363,6 +366,74 @@ export const ScriptWriterPage: React.FC = () => {
     }
 
     runNativeSpeech(text);
+  };
+
+  const downloadAudio = async (sceneIndex: number) => {
+    const s = scenes[sceneIndex];
+    const text = s.script?.narration;
+    if (!text) {
+      toast.error('No narration script text to generate.');
+      return;
+    }
+
+    if (!useLocalKokoro) {
+      toast.error('Please enable Local Kokoro TTS to download files.');
+      return;
+    }
+
+    const loadToast = toast.loading('Generating voiceover file for download...');
+    try {
+      let audioUrl = sceneAudioUrls[sceneIndex];
+      
+      if (!audioUrl) {
+        const isGradio = kokoroUrl.includes('7860') || kokoroUrl.includes('/predict');
+        if (isGradio) {
+          const gradioBase = kokoroUrl.split('/api/')[0].replace(/\/+$/, '');
+          const mappedVoice = mapToGradioVoice(kokoroVoice);
+          audioUrl = await fetchGradioAudio(gradioBase, text, mappedVoice, speechRate);
+        } else {
+          const response = await fetch(kokoroUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              model: 'kokoro',
+              input: text,
+              voice: kokoroVoice,
+              response_format: 'mp3',
+              speed: speechRate,
+            }),
+          });
+
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          const blob = await response.blob();
+          audioUrl = URL.createObjectURL(blob);
+        }
+        
+        setSceneAudioUrls(prev => ({ ...prev, [sceneIndex]: audioUrl }));
+      }
+
+      const response = await fetch(audioUrl);
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      
+      const safeProjectName = activeProject?.name.toLowerCase().replace(/[^a-z0-9]/g, '_') || 'project';
+      const isWavFormat = audioUrl.includes('.wav') || kokoroUrl.includes('7860');
+      const format = isWavFormat ? 'wav' : 'mp3';
+      
+      a.download = `${safeProjectName}_scene-${s.sceneNumber}_${kokoroVoice}.${format}`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+      toast.dismiss(loadToast);
+      toast.success('Audio downloaded successfully!');
+    } catch (err: any) {
+      toast.dismiss(loadToast);
+      console.error('Audio download error:', err);
+      toast.error(`Failed to download audio: ${err.message}`);
+    }
   };
 
   const handlePauseTTS = () => {
@@ -441,6 +512,8 @@ export const ScriptWriterPage: React.FC = () => {
             const blob = await response.blob();
             audioUrl = URL.createObjectURL(blob);
           }
+
+          setSceneAudioUrls((prev) => ({ ...prev, [i]: audioUrl }));
 
           const audio = new Audio(audioUrl);
           setActiveAudio(audio);
@@ -961,6 +1034,17 @@ export const ScriptWriterPage: React.FC = () => {
                 </Button>
               )}
             </div>
+
+            {useLocalKokoro && selectedScene.script?.narration && (
+              <Button
+                variant="secondary"
+                onClick={() => downloadAudio(activeSceneIndex)}
+                fullWidth
+              >
+                <Download size={14} style={{ marginRight: '6px' }} />
+                {sceneAudioUrls[activeSceneIndex] ? 'Download Audio' : 'Generate & Download Audio'}
+              </Button>
+            )}
 
             <Button
               variant={isPlayingFullScript ? 'danger' : 'secondary'}
