@@ -12,7 +12,7 @@ import { Modal } from '../components/common/Modal';
 import { Badge } from '../components/common/Badge';
 import { LoadingSpinner } from '../components/common/LoadingSpinner';
 import { CopyButton } from '../components/common/CopyButton';
-import { Sparkles, RefreshCw, FileText, CheckCircle2, AlertTriangle, Play, HelpCircle } from 'lucide-react';
+import { Sparkles, RefreshCw, FileText, CheckCircle2, AlertTriangle, Play, HelpCircle, Volume2, VolumeX, Pause } from 'lucide-react';
 import { toast } from 'sonner';
 import { aiClient } from '../api/client';
 import { SceneScript, NarrationStyle } from '../types/script';
@@ -26,6 +26,14 @@ export const ScriptWriterPage: React.FC = () => {
   const [isGenerating, setIsGenerating] = useState(false);
   const [isBatchGenerating, setIsBatchGenerating] = useState(false);
   const [showCompilerModal, setShowCompilerModal] = useState(false);
+
+  // Local TTS states
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [selectedVoiceName, setSelectedVoiceName] = useState<string>('');
+  const [speechRate, setSpeechRate] = useState<number>(1.0);
+  const [isPlayingTTS, setIsPlayingTTS] = useState<boolean>(false);
+  const [isPausedTTS, setIsPausedTTS] = useState<boolean>(false);
+  const [isPlayingFullScript, setIsPlayingFullScript] = useState<boolean>(false);
 
   // Script states
   const [narrationStyle, setNarrationStyle] = useState<NarrationStyle>('dramatic');
@@ -44,6 +52,136 @@ export const ScriptWriterPage: React.FC = () => {
       setActivePage('scripts');
     }
   }, [projectId, loadProjectById, loadCharacters, setActiveProjectId, setActivePage]);
+
+  // Load browser's native SpeechSynthesis voices
+  useEffect(() => {
+    const updateVoices = () => {
+      if (typeof window !== 'undefined' && window.speechSynthesis) {
+        const availableVoices = window.speechSynthesis.getVoices();
+        setVoices(availableVoices);
+        const defaultVoice = availableVoices.find((v) => v.lang.startsWith('en')) || availableVoices[0];
+        if (defaultVoice) {
+          setSelectedVoiceName(defaultVoice.name);
+        }
+      }
+    };
+
+    updateVoices();
+    if (typeof window !== 'undefined' && window.speechSynthesis) {
+      window.speechSynthesis.onvoiceschanged = updateVoices;
+    }
+  }, []);
+
+  const handlePlayTTS = (text: string) => {
+    if (!text.trim()) {
+      toast.error('No narration text to read.');
+      return;
+    }
+    if (typeof window === 'undefined' || !window.speechSynthesis) {
+      toast.error('Local speech synthesis not supported in this browser.');
+      return;
+    }
+
+    if (isPausedTTS) {
+      window.speechSynthesis.resume();
+      setIsPausedTTS(false);
+      setIsPlayingTTS(true);
+      return;
+    }
+
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    const voice = voices.find((v) => v.name === selectedVoiceName);
+    if (voice) utterance.voice = voice;
+    utterance.rate = speechRate;
+
+    utterance.onend = () => {
+      setIsPlayingTTS(false);
+      setIsPausedTTS(false);
+    };
+    utterance.onerror = () => {
+      setIsPlayingTTS(false);
+      setIsPausedTTS(false);
+    };
+
+    window.speechSynthesis.speak(utterance);
+    setIsPlayingTTS(true);
+    setIsPausedTTS(false);
+  };
+
+  const handlePauseTTS = () => {
+    if (typeof window !== 'undefined' && window.speechSynthesis) {
+      window.speechSynthesis.pause();
+      setIsPausedTTS(true);
+      setIsPlayingTTS(false);
+    }
+  };
+
+  const handleStopTTS = () => {
+    if (typeof window !== 'undefined' && window.speechSynthesis) {
+      window.speechSynthesis.cancel();
+      setIsPlayingTTS(false);
+      setIsPausedTTS(false);
+      setIsPlayingFullScript(false);
+    }
+  };
+
+  const handlePlayFullScript = async () => {
+    if (typeof window === 'undefined' || !window.speechSynthesis) {
+      toast.error('Local speech synthesis not supported.');
+      return;
+    }
+
+    if (isPlayingFullScript) {
+      window.speechSynthesis.cancel();
+      setIsPlayingFullScript(false);
+      return;
+    }
+
+    setIsPlayingFullScript(true);
+    window.speechSynthesis.cancel();
+
+    for (let i = 0; i < scenes.length; i++) {
+      const s = scenes[i];
+      const text = s.script?.narration;
+      if (!text) continue;
+
+      // Navigate UI to highlight active scene
+      setActiveSceneIndex(i);
+
+      const introUtterance = new SpeechSynthesisUtterance(`Scene ${s.sceneNumber}.`);
+      const textUtterance = new SpeechSynthesisUtterance(text);
+      const voice = voices.find((v) => v.name === selectedVoiceName);
+      
+      if (voice) {
+        introUtterance.voice = voice;
+        textUtterance.voice = voice;
+      }
+      introUtterance.rate = speechRate;
+      textUtterance.rate = speechRate;
+
+      // Speak Scene number
+      await new Promise<void>((resolve) => {
+        introUtterance.onend = () => resolve();
+        introUtterance.onerror = () => resolve();
+        window.speechSynthesis.speak(introUtterance);
+      });
+
+      // Speak scene narration content
+      await new Promise<void>((resolve) => {
+        textUtterance.onend = () => resolve();
+        textUtterance.onerror = () => resolve();
+        window.speechSynthesis.speak(textUtterance);
+      });
+
+      await new Promise((r) => setTimeout(r, 600));
+
+      if (!window.speechSynthesis.speaking && !isPlayingFullScript) {
+        break; // Cancelled
+      }
+    }
+    setIsPlayingFullScript(false);
+  };
 
   // Load selected scene script details
   const scenes = activeProject?.scenes || [];
@@ -378,6 +516,119 @@ export const ScriptWriterPage: React.FC = () => {
             }}
             rows={2}
           />
+        </Card>
+
+        {/* Local TTS Voice Playback Engine */}
+        <Card style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-md)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border-subtle)', paddingBottom: 'var(--space-sm)' }}>
+            <h3 style={{ fontSize: 'var(--text-base)', margin: 0 }}>🔊 Local TTS Reader</h3>
+            <Badge variant="info">Offline Native</Badge>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-sm)' }}>
+            <Select
+              label="Select Local OS Voice"
+              value={selectedVoiceName}
+              onChange={(e) => setSelectedVoiceName(e.target.value)}
+              options={
+                voices.length > 0
+                  ? voices.map((v) => ({ value: v.name, label: `${v.name} (${v.lang})` }))
+                  : [{ value: '', label: 'No local voices detected' }]
+              }
+            />
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-xs)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'var(--text-xs)' }}>
+                <span style={{ color: 'var(--text-secondary)' }}>Reading Speed</span>
+                <strong>{speechRate.toFixed(1)}x</strong>
+              </div>
+              <input
+                type="range"
+                min="0.5"
+                max="2"
+                step="0.1"
+                value={speechRate}
+                onChange={(e) => setSpeechRate(parseFloat(e.target.value))}
+                style={{ accentColor: 'var(--accent-primary)', width: '100%', marginTop: '4px' }}
+              />
+            </div>
+
+            {/* Playback Controls */}
+            <div style={{ display: 'flex', gap: 'var(--space-sm)', marginTop: 'var(--space-xs)' }}>
+              {isPlayingTTS ? (
+                <>
+                  <Button variant="secondary" onClick={handlePauseTTS} fullWidth>
+                    <Pause size={14} style={{ marginRight: '6px' }} />
+                    Pause
+                  </Button>
+                  <Button variant="danger" onClick={handleStopTTS} fullWidth>
+                    <VolumeX size={14} style={{ marginRight: '6px' }} />
+                    Stop
+                  </Button>
+                </>
+              ) : (
+                <Button
+                  variant="primary"
+                  onClick={() => handlePlayTTS(selectedScene.script?.narration || '')}
+                  disabled={!selectedScene.script?.narration}
+                  fullWidth
+                >
+                  <Volume2 size={14} style={{ marginRight: '6px' }} />
+                  Play Scene {selectedScene.sceneNumber}
+                </Button>
+              )}
+            </div>
+
+            <Button
+              variant={isPlayingFullScript ? 'danger' : 'secondary'}
+              onClick={handlePlayFullScript}
+              disabled={isPlayingTTS && !isPlayingFullScript}
+              fullWidth
+            >
+              <Play size={14} style={{ marginRight: '6px' }} />
+              {isPlayingFullScript ? 'Stop Table Read' : 'Table Read Full Script'}
+            </Button>
+
+            {/* Custom Copy for Mobile LLM / TTS Repeat bots */}
+            {selectedScene.script?.narration && (
+              <div
+                style={{
+                  marginTop: 'var(--space-xs)',
+                  borderTop: '1px solid var(--border-subtle)',
+                  paddingTop: 'var(--space-sm)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 'var(--space-xs)',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ fontSize: '10px', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                    Copy for Local Mobile LLM (PocketPal / Repeat Bot)
+                  </span>
+                  <CopyButton
+                    text={`System: You are an AI voice repeat bot. Output exactly this text verbatim, do not add intros or outros. Then speak it.\n\n"${selectedScene.script.narration}"`}
+                    label="Mobile LLM prompt block"
+                    size="sm"
+                  />
+                </div>
+                <div
+                  style={{
+                    backgroundColor: 'var(--bg-primary)',
+                    padding: '6px 10px',
+                    borderRadius: 'var(--radius-sm)',
+                    fontSize: '10px',
+                    color: 'var(--text-muted)',
+                    border: '1px solid var(--border-subtle)',
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}
+                >
+                  System: You are an AI voice repeat bot... "{selectedScene.script.narration}"
+                </div>
+              </div>
+            )}
+          </div>
         </Card>
       </div>
 
