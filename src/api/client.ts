@@ -304,22 +304,42 @@ Provide 3 diverse ideas following the specified format.
     return result.ideas || [];
   }
 
-  // Build a user message content that optionally includes a character reference image
-  private buildUserContent(text: string, characterImages?: string[]): string | any[] {
-    if (!characterImages || characterImages.length === 0) return text;
-    const firstImage = characterImages[0];
-    const mimeType = firstImage.match(/data:([^;]+);/)?.[1] || 'image/jpeg';
-    const cleanBase64 = firstImage.includes(',') ? firstImage.split(',')[1] : firstImage;
-    return [
+  // Build a user message content that optionally includes a character reference image and/or generated scene image
+  private buildUserContent(text: string, characterImages?: string[], sceneImage?: string): string | any[] {
+    const hasCharImages = !!characterImages && characterImages.length > 0;
+    const hasSceneImage = !!sceneImage;
+
+    if (!hasCharImages && !hasSceneImage) return text;
+
+    const contentParts: any[] = [
       {
         type: 'text',
-        text: `${text}\n\n[A reference image of the character is attached below. Use it to maintain visual consistency in all scene descriptions and prompts.]`,
-      },
-      {
+        text: text,
+      }
+    ];
+
+    if (hasSceneImage) {
+      const mimeType = sceneImage.match(/data:([^;]+);/)?.[1] || 'image/jpeg';
+      const cleanBase64 = sceneImage.includes(',') ? sceneImage.split(',')[1] : sceneImage;
+      contentParts[0].text += `\n\n[A generated STILL scene image is attached below. Use it to coordinate motion and narration prompts to perfectly match this visual context.]`;
+      contentParts.push({
         type: 'image_url',
         image_url: { url: `data:${mimeType};base64,${cleanBase64}` },
-      },
-    ];
+      });
+    }
+
+    if (hasCharImages) {
+      const firstImage = characterImages[0];
+      const mimeType = firstImage.match(/data:([^;]+);/)?.[1] || 'image/jpeg';
+      const cleanBase64 = firstImage.includes(',') ? firstImage.split(',')[1] : firstImage;
+      contentParts[0].text += `\n\n[A reference image of the character is attached below. Use it to maintain visual consistency in all scene descriptions and prompts.]`;
+      contentParts.push({
+        type: 'image_url',
+        image_url: { url: `data:${mimeType};base64,${cleanBase64}` },
+      });
+    }
+
+    return contentParts;
   }
 
   // Generate storyboard scenes from an idea
@@ -425,6 +445,7 @@ ${params.negativePrompt ? `Exclude: ${params.negativePrompt}` : ''}
     lightingConfig: string;
     characterSnippet?: string;
     characterImages?: string[];  // base64 reference images
+    sceneImage?: string;         // base64 generated scene image
     continuityNote?: string;
     aspectRatio?: string;
   }): Promise<Omit<VideoPrompt, 'id' | 'sceneId' | 'createdAt'>> {
@@ -438,10 +459,11 @@ Lighting setup: ${params.lightingConfig}
 ${params.aspectRatio ? `Aspect Ratio Target: ${params.aspectRatio}. CRITICAL: ALL prompt variants (veoPrompt, runwayPrompt, klingPrompt, generalPrompt) MUST start with the aspect ratio framing tag matching ${params.aspectRatio}.` : ''}
 ${params.characterSnippet ? `Character description (text): ${params.characterSnippet}` : ''}
 ${params.characterImages && params.characterImages.length > 0 ? `[Character reference image attached — use it for visual accuracy]` : ''}
+${params.sceneImage ? `[Generated STILL scene image attached — write motion prompts that animate this starting image frame accurately]` : ''}
 ${params.continuityNote ? `Continuity from previous scene: ${params.continuityNote}` : ''}
 `;
 
-    const userContent = this.buildUserContent(promptText, params.characterImages);
+    const userContent = this.buildUserContent(promptText, params.characterImages, params.sceneImage);
 
     const responseText = await this.chat([
       { role: 'system', content: VIDEO_PROMPTER_SYSTEM },
@@ -467,19 +489,24 @@ ${params.continuityNote ? `Continuity from previous scene: ${params.continuityNo
     action: string;
     narrationStyle: NarrationStyle;
     characterSnippet?: string;
+    characterImages?: string[];  // base64 reference images
+    sceneImage?: string;         // base64 generated scene image
   }): Promise<Omit<SceneScript, 'id' | 'sceneId' | 'createdAt'>> {
     const promptMessage = `
 Write a 10-second narration script for Scene ${params.sceneNumber} in style "${params.narrationStyle}":
 Description: ${params.sceneDescription}
 Visual Action: ${params.action}
 ${params.characterSnippet ? `Character details: ${params.characterSnippet}` : ''}
+${params.sceneImage ? `[Generated STILL scene image attached — make sure the tone and narration timing match this exact visual context]` : ''}
 
 Ensure narration is strictly 25 words or less!
 `;
 
+    const userContent = this.buildUserContent(promptMessage, params.characterImages, params.sceneImage);
+
     const responseText = await this.chat([
       { role: 'system', content: SCRIPT_WRITER_SYSTEM },
-      { role: 'user', content: promptMessage }
+      { role: 'user', content: userContent }
     ]);
 
     const result = extractJSON(responseText);

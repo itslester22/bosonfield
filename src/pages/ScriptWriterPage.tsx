@@ -250,6 +250,8 @@ export const ScriptWriterPage: React.FC = () => {
 
     const character = characters.find((c) => activeProject.characterIds.includes(c.id));
     const charSnippet = character ? `${character.name} (@${character.alias}): ${character.promptSnippet}` : '';
+    const charImages = character?.referenceImages?.length ? character.referenceImages : undefined;
+    const sceneImg = selectedScene.generatedImageUrl || undefined;
 
     try {
       const generated = await aiClient.generateScript({
@@ -258,6 +260,8 @@ export const ScriptWriterPage: React.FC = () => {
         action: selectedScene.action,
         narrationStyle,
         characterSnippet: charSnippet,
+        characterImages: charImages,
+        sceneImage: sceneImg,
       });
 
       const nextScript: SceneScript = {
@@ -290,11 +294,13 @@ export const ScriptWriterPage: React.FC = () => {
     try {
       const character = characters.find((c) => activeProject.characterIds.includes(c.id));
       const charSnippet = character ? `${character.name} (@${character.alias}): ${character.promptSnippet}` : '';
+      const charImages = character?.referenceImages?.length ? character.referenceImages : undefined;
 
       const updatedScenes = [...scenes];
 
       for (let i = 0; i < scenes.length; i++) {
         const s = scenes[i];
+        const sceneImg = s.generatedImageUrl || undefined;
         
         const generated = await aiClient.generateScript({
           sceneNumber: s.sceneNumber,
@@ -302,6 +308,8 @@ export const ScriptWriterPage: React.FC = () => {
           action: s.action,
           narrationStyle,
           characterSnippet: charSnippet,
+          characterImages: charImages,
+          sceneImage: sceneImg,
         });
 
         const nextScript: SceneScript = {

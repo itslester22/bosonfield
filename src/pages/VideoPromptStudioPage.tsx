@@ -151,6 +151,7 @@ export const VideoPromptStudioPage: React.FC = () => {
         lightingConfig: `${selectedScene.lighting.setup} setup, grade: ${selectedScene.lighting.colorGrade}`,
         characterSnippet: charSnippet,
         characterImages: charImages,
+        sceneImage: selectedScene.generatedImageUrl || undefined,
         continuityNote,
         aspectRatio: selectedAspectRatio,
       });
@@ -205,6 +206,7 @@ export const VideoPromptStudioPage: React.FC = () => {
           lightingConfig: `${s.lighting.setup} setup, grade: ${s.lighting.colorGrade}`,
           characterSnippet: charSnippet,
           characterImages: charImages,
+          sceneImage: s.generatedImageUrl || undefined,
           continuityNote,
           aspectRatio: selectedAspectRatio,
         });
