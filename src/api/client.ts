@@ -372,6 +372,7 @@ Return exactly 6 scenes matching the Hook -> Setup -> Rising Action -> Climax ->
     customModifiers?: string[];
     negativePrompt?: string;
     aspectRatio?: string;
+    previousScenePrompt?: string; // Prompt text of the previous scene to maintain continuity
   }): Promise<Omit<ImagePrompt, 'id' | 'sceneId' | 'createdAt'>> {
     const promptText = `
 Generate a master image prompt for Scene ${params.sceneNumber} (${params.sceneBeat}):
@@ -385,6 +386,7 @@ Style Preset details: ${params.stylePreset}
 ${params.aspectRatio ? `Aspect Ratio Target: ${params.aspectRatio}. CRITICAL: The entire assembled prompt MUST reflect ${params.aspectRatio} framing. Start assembledPrompt with the orientation tag.` : ''}
 ${params.characterSnippet ? `Character description (text): ${params.characterSnippet}` : ''}
 ${params.characterImages && params.characterImages.length > 0 ? `[Character reference image attached — prioritize the visual details from the image over the text description for accuracy]` : ''}
+${params.previousScenePrompt ? `[PREVIOUS SCENE PROMPT FOR CONTINUITY]: "${params.previousScenePrompt}"\nCarry over clothes, items, and style tags verbatim from this previous prompt unless explicitly changed.` : ''}
 ${params.customModifiers && params.customModifiers.length > 0 ? `Custom Modifiers: ${params.customModifiers.join(', ')}` : ''}
 ${params.negativePrompt ? `Exclude: ${params.negativePrompt}` : ''}
 `;

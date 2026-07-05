@@ -150,6 +150,10 @@ export const ImagePromptStudioPage: React.FC = () => {
     const styleText = stylePresets.find((s) => s.id === selectedStyleId)?.promptText || '';
     const moodKeywords = moods.find((m) => m.id === selectedMoodId)?.keywords || '';
 
+    // Get previous scene's prompt for asset and clothing continuity
+    const prevScene = activeSceneIndex > 0 ? scenes[activeSceneIndex - 1] : null;
+    const prevPromptText = prevScene?.imagePrompt?.assembledPrompt || undefined;
+
     try {
       const generated = await aiClient.generateImagePrompt({
         sceneNumber: selectedScene.sceneNumber,
@@ -166,6 +170,7 @@ export const ImagePromptStudioPage: React.FC = () => {
         customModifiers: selectedModifiers,
         negativePrompt: getNegativePromptText(),
         aspectRatio: selectedAspectRatio,
+        previousScenePrompt: prevPromptText,
       });
 
       const nextPrompt: ImagePrompt = {
@@ -208,6 +213,9 @@ export const ImagePromptStudioPage: React.FC = () => {
       for (let i = 0; i < scenes.length; i++) {
         const s = scenes[i];
         
+        // Retrieve previously compiled scene's prompt in the sequence
+        const prevPromptText = i > 0 ? updatedScenes[i - 1]?.imagePrompt?.assembledPrompt : undefined;
+
         const generated = await aiClient.generateImagePrompt({
           sceneNumber: s.sceneNumber,
           sceneBeat: s.storyBeat,
@@ -223,6 +231,7 @@ export const ImagePromptStudioPage: React.FC = () => {
           customModifiers: selectedModifiers,
           negativePrompt: getNegativePromptText(),
           aspectRatio: selectedAspectRatio,
+          previousScenePrompt: prevPromptText,
         });
 
         const nextPrompt: ImagePrompt = {
