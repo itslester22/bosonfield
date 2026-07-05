@@ -1,0 +1,261 @@
+- generic [ref=e3]:
+  - region "Notifications alt+T":
+    - list:
+      - listitem [ref=e823]:
+        - button "Close toast" [ref=e824] [cursor=pointer]:
+          - img [ref=e825]
+        - img [ref=e829]
+        - generic [ref=e832]: Failed to auto-generate storyboard.
+  - generic [ref=e4]:
+    - generic [ref=e5]:
+      - img [ref=e7]
+      - generic [ref=e11]: Director Studio
+    - navigation [ref=e12]:
+      - link "Dashboard" [ref=e13] [cursor=pointer]:
+        - /url: "#/"
+        - img [ref=e14]
+        - generic [ref=e19]: Dashboard
+      - link "Idea Generator" [ref=e20] [cursor=pointer]:
+        - /url: "#/ideas"
+        - img [ref=e21]
+        - generic [ref=e23]: Idea Generator
+      - link "Character Studio" [ref=e24] [cursor=pointer]:
+        - /url: "#/characters"
+        - img [ref=e25]
+        - generic [ref=e28]: Character Studio
+      - generic [ref=e643]: Mars Colony
+      - link "Storyboard" [ref=e644] [cursor=pointer]:
+        - /url: "#/project/proj_1783261163342_aftap/storyboard"
+        - img [ref=e645]
+        - generic [ref=e647]: Storyboard
+      - link "Image Prompts" [ref=e648] [cursor=pointer]:
+        - /url: "#/project/proj_1783261163342_aftap/images"
+        - img [ref=e649]
+        - generic [ref=e653]: Image Prompts
+      - link "Script Writer" [ref=e654] [cursor=pointer]:
+        - /url: "#/project/proj_1783261163342_aftap/scripts"
+        - img [ref=e655]
+        - generic [ref=e658]: Script Writer
+      - link "Video Prompts" [ref=e659] [cursor=pointer]:
+        - /url: "#/project/proj_1783261163342_aftap/video"
+        - img [ref=e660]
+        - generic [ref=e663]: Video Prompts
+      - link "Cinema Studio" [ref=e664] [cursor=pointer]:
+        - /url: "#/project/proj_1783261163342_aftap/cinema"
+        - img [ref=e665]
+        - generic [ref=e670]: Cinema Studio
+      - link "Export" [ref=e671] [cursor=pointer]:
+        - /url: "#/project/proj_1783261163342_aftap/export"
+        - img [ref=e672]
+        - generic [ref=e675]: Export
+      - generic [ref=e30]: Tools
+      - link "Prompt Library" [ref=e31] [cursor=pointer]:
+        - /url: "#/library"
+        - img [ref=e32]
+        - generic [ref=e34]: Prompt Library
+      - link "Settings" [ref=e35] [cursor=pointer]:
+        - /url: "#/settings"
+        - img [ref=e36]
+        - generic [ref=e39]: Settings
+    - button [ref=e41] [cursor=pointer]:
+      - img [ref=e42]
+  - generic [ref=e44]:
+    - banner [ref=e45]:
+      - generic [ref=e46]:
+        - heading "Popcorn Storyboard" [level=2] [ref=e676]
+        - combobox [ref=e200] [cursor=pointer]:
+          - option "Select active project..."
+          - option "🎬 Mars Colony" [selected]
+          - option "🎬 Space Odyssey"
+      - generic [ref=e48]:
+        - button "Toggle light/dark theme" [ref=e49] [cursor=pointer]:
+          - img [ref=e50]
+        - button "Creative Copilot" [ref=e56] [cursor=pointer]:
+          - img [ref=e57]
+          - generic [ref=e60]: Creative Copilot
+    - main [ref=e61]:
+      - generic [ref=e677]:
+        - generic [ref=e678]:
+          - generic [ref=e679]:
+            - 'heading "🎬 Storyboard: Mars Colony" [level=2] [ref=e680]'
+            - text: Map out your 6 scenes. Use Auto-mode to outline from concept or edit details manually.
+          - generic [ref=e681]:
+            - button "Check Continuity" [ref=e682] [cursor=pointer]:
+              - img [ref=e683]
+              - text: Check Continuity
+            - button "Auto Outline Scenes" [ref=e686] [cursor=pointer]:
+              - img [ref=e687]
+              - text: Auto Outline Scenes
+        - generic [ref=e690]:
+          - generic [ref=e691] [cursor=pointer]:
+            - generic [ref=e692]: "1"
+            - generic [ref=e693]: Hook 🪝
+          - generic [ref=e694] [cursor=pointer]:
+            - generic [ref=e695]: "2"
+            - generic [ref=e696]: Setup 📖
+          - generic [ref=e697] [cursor=pointer]:
+            - generic [ref=e698]: "3"
+            - generic [ref=e699]: Rising Action 📈
+          - generic [ref=e700] [cursor=pointer]:
+            - generic [ref=e701]: "4"
+            - generic [ref=e702]: Climax 💥
+          - generic [ref=e703] [cursor=pointer]:
+            - generic [ref=e704]: "5"
+            - generic [ref=e705]: Resolution 📉
+          - generic [ref=e706] [cursor=pointer]:
+            - generic [ref=e707]: "6"
+            - generic [ref=e708]: Ending 🏁
+        - generic [ref=e709]:
+          - generic [ref=e710] [cursor=pointer]:
+            - generic [ref=e711]:
+              - strong [ref=e712]: Scene 1
+              - generic [ref=e713]: empty
+            - img [ref=e715]
+            - generic [ref=e717]: "Scene 1: Hook"
+            - generic [ref=e718]: No description...
+          - generic [ref=e719] [cursor=pointer]:
+            - generic [ref=e720]:
+              - strong [ref=e721]: Scene 2
+              - generic [ref=e722]: empty
+            - img [ref=e724]
+            - generic [ref=e726]: "Scene 2: Setup"
+            - generic [ref=e727]: No description...
+          - generic [ref=e728] [cursor=pointer]:
+            - generic [ref=e729]:
+              - strong [ref=e730]: Scene 3
+              - generic [ref=e731]: empty
+            - img [ref=e733]
+            - generic [ref=e735]: "Scene 3: Rising Action"
+            - generic [ref=e736]: No description...
+          - generic [ref=e737] [cursor=pointer]:
+            - generic [ref=e738]:
+              - strong [ref=e739]: Scene 4
+              - generic [ref=e740]: empty
+            - img [ref=e742]
+            - generic [ref=e744]: "Scene 4: Climax"
+            - generic [ref=e745]: No description...
+          - generic [ref=e746] [cursor=pointer]:
+            - generic [ref=e747]:
+              - strong [ref=e748]: Scene 5
+              - generic [ref=e749]: empty
+            - img [ref=e751]
+            - generic [ref=e753]: "Scene 5: Resolution"
+            - generic [ref=e754]: No description...
+          - generic [ref=e755] [cursor=pointer]:
+            - generic [ref=e756]:
+              - strong [ref=e757]: Scene 6
+              - generic [ref=e758]: empty
+            - img [ref=e760]
+            - generic [ref=e762]: "Scene 6: Ending"
+            - generic [ref=e763]: No description...
+        - generic [ref=e764]:
+          - generic [ref=e765] [cursor=pointer]:
+            - generic [ref=e766]:
+              - 'heading "Scene 1: Details" [level=3] [ref=e767]'
+              - generic [ref=e768]:
+                - button "Move Left" [disabled] [ref=e769]:
+                  - img [ref=e770]
+                  - text: Move Left
+                - button "Move Right" [ref=e772]:
+                  - text: Move Right
+                  - img [ref=e773]
+            - generic [ref=e775]:
+              - generic [ref=e776]: Scene Title
+              - textbox "Scene Title" [ref=e778]: "Scene 1: Hook"
+            - generic [ref=e779]:
+              - generic [ref=e780]: Overall Scene Description / Narrative
+              - textbox "Overall Scene Description / Narrative" [ref=e781]:
+                - /placeholder: Describe what occurs in this scene chronologically...
+            - generic [ref=e782]:
+              - generic [ref=e783]:
+                - generic [ref=e784]: Environment Setting
+                - textbox "Environment Setting" [ref=e786]:
+                  - /placeholder: e.g. Cobwebbed dark dungeon stone hall
+              - generic [ref=e787]:
+                - generic [ref=e788]: Character Action
+                - textbox "Character Action" [ref=e790]:
+                  - /placeholder: e.g. Sir Edward unsheathes glowing sword
+            - generic [ref=e791]:
+              - generic [ref=e792]:
+                - generic [ref=e793]: Atmosphere Mood
+                - textbox "Atmosphere Mood" [ref=e795]:
+                  - /placeholder: e.g. eerie, suspenseful, epic
+              - generic [ref=e796]:
+                - generic [ref=e797]: Scene Duration (seconds)
+                - spinbutton "Scene Duration (seconds)" [ref=e799]: "10"
+            - generic [ref=e800]:
+              - generic [ref=e801]: Scene Notes / Director Cues
+              - textbox "Scene Notes / Director Cues" [ref=e802]:
+                - /placeholder: Freeform notes for voiceover, pacing, or video generator focus...
+          - generic [ref=e803]:
+            - generic [ref=e804] [cursor=pointer]:
+              - heading "Cinematography Preset" [level=3] [ref=e805]
+              - generic [ref=e806]:
+                - generic [ref=e807]: Shot Framing Type
+                - combobox "Shot Framing Type" [ref=e809]:
+                  - option "[ECU] Extreme Close-Up"
+                  - option "[CU] Close-Up"
+                  - option "[MCU] Medium Close-Up"
+                  - option "[MS] Medium Shot" [selected]
+                  - option "[MLS] Medium Long Shot"
+                  - option "[LS] Long Shot"
+                  - option "[ELS] Extreme Long Shot"
+                  - option "[OTS] Over-the-Shoulder"
+                  - option "[POV] Point of View"
+                  - option "Aerial / Drone"
+                  - option "Low Angle (Hero)"
+                  - option "High Angle"
+                  - option "Dutch Angle"
+                  - option "Two Shot"
+              - generic [ref=e810]:
+                - generic [ref=e811]: Camera Angle
+                - combobox "Camera Angle" [ref=e813]:
+                  - option "Eye Level" [selected]
+                  - option "Low Angle (Heroic)"
+                  - option "High Angle (Vulnerable)"
+                  - option "Bird's Eye Overhead"
+                  - option "Dutch Tilt Angle"
+              - generic [ref=e814]:
+                - generic [ref=e815]: Camera Movement
+                - combobox "Camera Movement" [ref=e817]:
+                  - option "Static" [selected]
+                  - option "Pan Left"
+                  - option "Pan Right"
+                  - option "Whip Pan"
+                  - option "Tilt Up"
+                  - option "Tilt Down"
+                  - option "Dolly In"
+                  - option "Dolly Out"
+                  - option "Truck Left"
+                  - option "Truck Right"
+                  - option "Crane Up"
+                  - option "Crane Down"
+                  - option "Orbit Clockwise"
+                  - option "Orbit Counter-CW"
+                  - option "Zoom In"
+                  - option "Zoom Out"
+                  - option "Crash Zoom"
+                  - option "Tracking Shot"
+                  - option "Steadicam"
+                  - option "Handheld"
+                  - option "FPV Drone"
+                  - option "Rack Focus"
+                  - option "Bullet Time"
+            - generic [ref=e818] [cursor=pointer]:
+              - heading "Generated Scene Image" [level=3] [ref=e819]
+              - paragraph [ref=e820]: Once you generate the image using the prompt generated in the next step, upload it here to preview continuity.
+              - button "Choose File" [ref=e822]
+    - generic [ref=e85]:
+      - generic [ref=e86]:
+        - img [ref=e87]
+        - generic [ref=e89]:
+          - text: "Active Model:"
+          - strong [ref=e90]: Gemini (OpenAI-compatible) (gemini-2.5-flash)
+      - generic [ref=e91]:
+        - 'generic "HTTP 400: [{ \"error\": { \"code\": 400, \"message\": \"Please pass a valid API key\", \"status\": \"INVALID_ARGUMENT\" } } ]" [ref=e444]':
+          - img [ref=e93]
+          - text: "Disconnected (HTTP 400: [{ \"error\": { \"code\": 400, \"message\": \"Please pass a valid API key\", \"status\": \"INVALID_ARGUMENT\" } } ])"
+        - generic [ref=e95]: "|"
+        - generic [ref=e96]:
+          - text: "Session Tokens:"
+          - strong [ref=e97]: "0"

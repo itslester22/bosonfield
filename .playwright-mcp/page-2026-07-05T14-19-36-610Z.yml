@@ -1,0 +1,190 @@
+- generic [ref=e3]:
+  - region "Notifications alt+T"
+  - generic [ref=e4]:
+    - generic [ref=e5]:
+      - img [ref=e7]
+      - generic [ref=e11]: Director Studio
+    - navigation [ref=e12]:
+      - link "Dashboard" [ref=e13] [cursor=pointer]:
+        - /url: "#/"
+        - img [ref=e14]
+        - generic [ref=e19]: Dashboard
+      - link "Idea Generator" [ref=e20] [cursor=pointer]:
+        - /url: "#/ideas"
+        - img [ref=e21]
+        - generic [ref=e23]: Idea Generator
+      - link "Character Studio" [ref=e24] [cursor=pointer]:
+        - /url: "#/characters"
+        - img [ref=e25]
+        - generic [ref=e28]: Character Studio
+      - generic [ref=e643]: Mars Colony
+      - link "Storyboard" [ref=e644] [cursor=pointer]:
+        - /url: "#/project/proj_1783261163342_aftap/storyboard"
+        - img [ref=e645]
+        - generic [ref=e647]: Storyboard
+      - link "Image Prompts" [active] [ref=e648] [cursor=pointer]:
+        - /url: "#/project/proj_1783261163342_aftap/images"
+        - img [ref=e649]
+        - generic [ref=e653]: Image Prompts
+      - link "Script Writer" [ref=e654] [cursor=pointer]:
+        - /url: "#/project/proj_1783261163342_aftap/scripts"
+        - img [ref=e655]
+        - generic [ref=e658]: Script Writer
+      - link "Video Prompts" [ref=e659] [cursor=pointer]:
+        - /url: "#/project/proj_1783261163342_aftap/video"
+        - img [ref=e660]
+        - generic [ref=e663]: Video Prompts
+      - link "Cinema Studio" [ref=e664] [cursor=pointer]:
+        - /url: "#/project/proj_1783261163342_aftap/cinema"
+        - img [ref=e665]
+        - generic [ref=e670]: Cinema Studio
+      - link "Export" [ref=e671] [cursor=pointer]:
+        - /url: "#/project/proj_1783261163342_aftap/export"
+        - img [ref=e672]
+        - generic [ref=e675]: Export
+      - generic [ref=e30]: Tools
+      - link "Prompt Library" [ref=e31] [cursor=pointer]:
+        - /url: "#/library"
+        - img [ref=e32]
+        - generic [ref=e34]: Prompt Library
+      - link "Settings" [ref=e35] [cursor=pointer]:
+        - /url: "#/settings"
+        - img [ref=e36]
+        - generic [ref=e39]: Settings
+    - button [ref=e41] [cursor=pointer]:
+      - img [ref=e42]
+  - generic [ref=e44]:
+    - banner [ref=e45]:
+      - generic [ref=e46]:
+        - heading "Image Prompt Studio" [level=2] [ref=e833]
+        - combobox [ref=e200] [cursor=pointer]:
+          - option "Select active project..."
+          - option "🎬 Mars Colony" [selected]
+          - option "🎬 Space Odyssey"
+      - generic [ref=e48]:
+        - button "Toggle light/dark theme" [ref=e49] [cursor=pointer]:
+          - img [ref=e50]
+        - button "Creative Copilot" [ref=e56] [cursor=pointer]:
+          - img [ref=e57]
+          - generic [ref=e60]: Creative Copilot
+    - main [ref=e61]:
+      - generic [ref=e834]:
+        - generic [ref=e835]:
+          - generic [ref=e836]:
+            - heading "🖼️ Image Prompt Studio" [level=2] [ref=e837]
+            - text: Assemble cinematic visual prompts scene-by-scene using characters, modifiers, styles, and aspect ratios.
+          - button "Batch Generate All Scene Prompts" [ref=e838] [cursor=pointer]:
+            - img [ref=e839]
+            - text: Batch Generate All Scene Prompts
+        - generic [ref=e842]:
+          - button "Scene 1" [ref=e843] [cursor=pointer]
+          - button "Scene 2" [ref=e844] [cursor=pointer]
+          - button "Scene 3" [ref=e845] [cursor=pointer]
+          - button "Scene 4" [ref=e846] [cursor=pointer]
+          - button "Scene 5" [ref=e847] [cursor=pointer]
+          - button "Scene 6" [ref=e848] [cursor=pointer]
+        - generic [ref=e849]:
+          - generic [ref=e850] [cursor=pointer]:
+            - heading "Modular Layer Configuration" [level=3] [ref=e851]
+            - generic [ref=e852]:
+              - generic [ref=e853]:
+                - generic [ref=e854]: Visual Style Preset
+                - combobox "Visual Style Preset" [ref=e856]:
+                  - option "Cinematic Film" [selected]
+                  - option "Blockbuster"
+                  - option "Indie Film"
+                  - option "Film Noir"
+                  - option "Pixar / 3D Animation"
+                  - option "Anime"
+                  - option "Studio Ghibli"
+                  - option "Classic 2D Animation"
+                  - option "Photorealistic"
+                  - option "iPhone / Smartphone"
+                  - option "Professional DSLR"
+                  - option "Comic Book"
+                  - option "Watercolor"
+                  - option "Oil Painting"
+                  - option "Concept Art"
+                  - option "Retro VHS"
+                  - option "Cyberpunk"
+                  - option "Fantasy Art"
+                  - option "Horror"
+                  - option "Y2K Aesthetic"
+                  - option "Vaporwave"
+                  - option "Dark Academia"
+                  - option "Cottagecore"
+              - generic [ref=e857]:
+                - generic [ref=e858]: Atmospheric Mood
+                - combobox "Atmospheric Mood" [ref=e860]:
+                  - option "Epic"
+                  - option "Mysterious" [selected]
+                  - option "Tense"
+                  - option "Joyful"
+                  - option "Melancholic"
+                  - option "Peaceful"
+                  - option "Chaotic"
+                  - option "Romantic"
+                  - option "Eerie"
+                  - option "Triumphant"
+                  - option "Whimsical"
+                  - option "Gritty"
+                  - option "Nostalgic"
+                  - option "Futuristic"
+                  - option "Dark"
+                  - option "Inspiring"
+            - generic [ref=e861]:
+              - generic [ref=e862]: Modifiers & Keywords
+              - generic [ref=e863]:
+                - generic [ref=e864]: masterpiece
+                - generic [ref=e865]: cinematic lighting
+                - generic [ref=e866]: volumetric fog
+                - generic [ref=e867]: 35mm still
+                - generic [ref=e868]: sharp focus
+                - generic [ref=e869]: film grain
+                - generic [ref=e870]: 8k resolution
+                - generic [ref=e871]: highly detailed
+              - generic [ref=e872]:
+                - textbox "Add custom keyword modifier..." [ref=e873]
+                - button [ref=e874]:
+                  - img [ref=e875]
+            - generic [ref=e876]:
+              - generic [ref=e877]: Negative Filter Modules
+              - generic [ref=e878]:
+                - generic [ref=e879]: general quality
+                - generic [ref=e880]: anatomy
+                - generic [ref=e881]: unwanted elements
+                - generic [ref=e882]: style issues
+                - generic [ref=e883]: photography artifacts
+          - generic [ref=e884]:
+            - generic [ref=e885] [cursor=pointer]:
+              - heading "Live Compiled Prompt" [level=3] [ref=e886]
+              - generic [ref=e887]: athletic female astronaut, mid-30s, determined eyes, short brown hair, wearing a transparent space helmet, sleek white EVA spacesuit with silver accents and NASA patches, wrist-mounted scanner tool glowing amber, a bright orange flag patch on the left shoulder, color scheme featuring white, silver, amber. Martian landscape, red dust storm swirling, metal landing pod. Commander Sarah sealing the hatch. medium close-up shot, looking up from low angle, with a medium dolly in, shot on a 35mm spherical (Zeiss), f/2.8, Super 35 sensor aesthetic. natural ambient lighting, warm 5000K color temperature, teal orange color graded. cinematic film still, 35mm, shallow depth of field, film grain, color graded. mysterious, enigmatic, foggy, shadows, hidden atmosphere.
+              - generic [ref=e888]:
+                - generic [ref=e889]:
+                  - text: "Rough Token Estimate:"
+                  - strong [ref=e890]: 145 tokens
+                - button [ref=e891]:
+                  - img [ref=e892]
+              - button "Generate Smart Prompt" [ref=e896]:
+                - img [ref=e897]
+                - text: Generate Smart Prompt
+            - generic [ref=e900] [cursor=pointer]:
+              - generic [ref=e901]:
+                - generic [ref=e902]: "Negative Prompt Bundle:"
+                - button [ref=e903]:
+                  - img [ref=e904]
+              - generic [ref=e907]: blurry, noise, grain, pixelated, low resolution, jpeg artifacts, compression artifacts, overexposed, underexposed, out of focus, extra fingers, extra limbs, deformed hands, deformed face, mutated, disfigured, bad anatomy, wrong proportions, extra arms, extra legs, fused fingers, too many fingers, watermark, signature, text, logo, border, frame, username, copyright, url, website
+    - generic [ref=e85]:
+      - generic [ref=e86]:
+        - img [ref=e87]
+        - generic [ref=e89]:
+          - text: "Active Model:"
+          - strong [ref=e90]: Gemini (OpenAI-compatible) (gemini-2.5-flash)
+      - generic [ref=e91]:
+        - 'generic "HTTP 400: [{ \"error\": { \"code\": 400, \"message\": \"Please pass a valid API key\", \"status\": \"INVALID_ARGUMENT\" } } ]" [ref=e444]':
+          - img [ref=e93]
+          - text: "Disconnected (HTTP 400: [{ \"error\": { \"code\": 400, \"message\": \"Please pass a valid API key\", \"status\": \"INVALID_ARGUMENT\" } } ])"
+        - generic [ref=e95]: "|"
+        - generic [ref=e96]:
+          - text: "Session Tokens:"
+          - strong [ref=e97]: "0"

@@ -1,0 +1,114 @@
+- generic [ref=e3]:
+  - region "Notifications alt+T"
+  - generic [ref=e4]:
+    - generic [ref=e5]:
+      - img [ref=e7]
+      - generic [ref=e11]: Director Studio
+    - navigation [ref=e12]:
+      - link "Dashboard" [ref=e13] [cursor=pointer]:
+        - /url: "#/"
+        - img [ref=e14]
+        - generic [ref=e19]: Dashboard
+      - link "Idea Generator" [ref=e20] [cursor=pointer]:
+        - /url: "#/ideas"
+        - img [ref=e21]
+        - generic [ref=e23]: Idea Generator
+      - link "Character Studio" [ref=e24] [cursor=pointer]:
+        - /url: "#/characters"
+        - img [ref=e25]
+        - generic [ref=e28]: Character Studio
+      - generic [ref=e30]: Tools
+      - link "Prompt Library" [ref=e31] [cursor=pointer]:
+        - /url: "#/library"
+        - img [ref=e32]
+        - generic [ref=e34]: Prompt Library
+      - link "Settings" [ref=e35] [cursor=pointer]:
+        - /url: "#/settings"
+        - img [ref=e36]
+        - generic [ref=e39]: Settings
+    - button [ref=e41] [cursor=pointer]:
+      - img [ref=e42]
+  - generic [ref=e44]:
+    - banner [ref=e45]:
+      - generic [ref=e46]:
+        - heading "Dashboard" [level=2] [ref=e563]
+        - combobox [ref=e200] [cursor=pointer]:
+          - option "Select active project..." [selected]
+          - option "🎬 Space Odyssey"
+      - generic [ref=e48]:
+        - button "Toggle light/dark theme" [ref=e49] [cursor=pointer]:
+          - img [ref=e50]
+        - button "Creative Copilot" [ref=e56] [cursor=pointer]:
+          - img [ref=e57]
+          - generic [ref=e60]: Creative Copilot
+    - main [ref=e61]:
+      - generic [ref=e564]:
+        - generic [ref=e565]:
+          - generic [ref=e566]:
+            - heading "Filmmaking Studio" [level=1] [ref=e567]
+            - paragraph [ref=e568]: "Orchestrate your pre-production pipeline: script narration, generate cinematic prompts, maintain characters, and construct storyboards."
+          - button "New Project" [ref=e569] [cursor=pointer]:
+            - img [ref=e571]
+            - text: New Project
+        - generic [ref=e573]:
+          - generic [ref=e574]:
+            - heading "Active Projects" [level=3] [ref=e575]
+            - generic [ref=e578]:
+              - img [ref=e580]
+              - textbox "Search projects..." [ref=e583]
+          - generic [ref=e588] [cursor=pointer]:
+            - generic [ref=e589]:
+              - heading "Space Odyssey" [level=4] [ref=e590]
+              - generic [ref=e591]: draft
+            - paragraph [ref=e592]: An astronaut discovers an ancient glowing artifact on Mars.
+            - generic [ref=e593]:
+              - generic [ref=e594]: youtube
+              - generic [ref=e595]: scifi
+            - generic [ref=e596]:
+              - generic [ref=e597]: "Updated: 7/5/2026"
+              - generic [ref=e598]:
+                - button "Duplicate project" [ref=e599]:
+                  - img [ref=e600]
+                - button "Delete project" [ref=e603]:
+                  - img [ref=e604]
+        - generic [ref=e608]:
+          - generic [ref=e609]:
+            - heading "New Project Wizard (Step 1 of 3)" [level=3] [ref=e610]
+            - button [ref=e611] [cursor=pointer]:
+              - img [ref=e612]
+          - generic [ref=e616]:
+            - generic [ref=e617]:
+              - generic [ref=e618]: Project Name
+              - textbox "Project Name" [ref=e620]:
+                - /placeholder: e.g. Skeleton's Awakening
+                - text: Mars Colony
+            - generic [ref=e621]:
+              - generic [ref=e622]: Description / Visual Concept
+              - textbox "Description / Visual Concept" [active] [ref=e623]:
+                - /placeholder: Describe the core storyline or outline of your video concept...
+                - text: Astronaut builds shelter during a massive Martian dust storm.
+            - generic [ref=e624]:
+              - generic [ref=e625]: Target Platform
+              - combobox "Target Platform" [ref=e627] [cursor=pointer]:
+                - option "TikTok Video (Vertical 9:16)" [selected]
+                - option "YouTube Shorts (Vertical 9:16)"
+                - option "Instagram Reels (Vertical 9:16)"
+                - option "YouTube Widescreen (Horizontal 16:9)"
+                - option "Custom Format"
+            - button "Continue" [ref=e629] [cursor=pointer]:
+              - img [ref=e631]
+              - text: Continue
+    - generic [ref=e85]:
+      - generic [ref=e86]:
+        - img [ref=e87]
+        - generic [ref=e89]:
+          - text: "Active Model:"
+          - strong [ref=e90]: Gemini (OpenAI-compatible) (gemini-2.5-flash)
+      - generic [ref=e91]:
+        - 'generic "HTTP 400: [{ \"error\": { \"code\": 400, \"message\": \"Please pass a valid API key\", \"status\": \"INVALID_ARGUMENT\" } } ]" [ref=e444]':
+          - img [ref=e93]
+          - text: "Disconnected (HTTP 400: [{ \"error\": { \"code\": 400, \"message\": \"Please pass a valid API key\", \"status\": \"INVALID_ARGUMENT\" } } ])"
+        - generic [ref=e95]: "|"
+        - generic [ref=e96]:
+          - text: "Session Tokens:"
+          - strong [ref=e97]: "0"

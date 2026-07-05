@@ -1,0 +1,175 @@
+- generic [ref=e3]:
+  - region "Notifications alt+T"
+  - generic [ref=e4]:
+    - generic [ref=e5]:
+      - img [ref=e7]
+      - generic [ref=e11]: Director Studio
+    - navigation [ref=e12]:
+      - link "Dashboard" [ref=e13] [cursor=pointer]:
+        - /url: "#/"
+        - img [ref=e14]
+        - generic [ref=e19]: Dashboard
+      - link "Idea Generator" [ref=e20] [cursor=pointer]:
+        - /url: "#/ideas"
+        - img [ref=e21]
+        - generic [ref=e23]: Idea Generator
+      - link "Character Studio" [ref=e24] [cursor=pointer]:
+        - /url: "#/characters"
+        - img [ref=e25]
+        - generic [ref=e28]: Character Studio
+      - generic [ref=e643]: Mars Colony
+      - link "Storyboard" [ref=e644] [cursor=pointer]:
+        - /url: "#/project/proj_1783261163342_aftap/storyboard"
+        - img [ref=e645]
+        - generic [ref=e647]: Storyboard
+      - link "Image Prompts" [ref=e648] [cursor=pointer]:
+        - /url: "#/project/proj_1783261163342_aftap/images"
+        - img [ref=e649]
+        - generic [ref=e653]: Image Prompts
+      - link "Script Writer" [ref=e654] [cursor=pointer]:
+        - /url: "#/project/proj_1783261163342_aftap/scripts"
+        - img [ref=e655]
+        - generic [ref=e658]: Script Writer
+      - link "Video Prompts" [active] [ref=e659] [cursor=pointer]:
+        - /url: "#/project/proj_1783261163342_aftap/video"
+        - img [ref=e660]
+        - generic [ref=e663]: Video Prompts
+      - link "Cinema Studio" [ref=e664] [cursor=pointer]:
+        - /url: "#/project/proj_1783261163342_aftap/cinema"
+        - img [ref=e665]
+        - generic [ref=e670]: Cinema Studio
+      - link "Export" [ref=e671] [cursor=pointer]:
+        - /url: "#/project/proj_1783261163342_aftap/export"
+        - img [ref=e672]
+        - generic [ref=e675]: Export
+      - generic [ref=e30]: Tools
+      - link "Prompt Library" [ref=e31] [cursor=pointer]:
+        - /url: "#/library"
+        - img [ref=e32]
+        - generic [ref=e34]: Prompt Library
+      - link "Settings" [ref=e35] [cursor=pointer]:
+        - /url: "#/settings"
+        - img [ref=e36]
+        - generic [ref=e39]: Settings
+    - button [ref=e41] [cursor=pointer]:
+      - img [ref=e42]
+  - generic [ref=e44]:
+    - banner [ref=e45]:
+      - generic [ref=e46]:
+        - heading "Video Prompt Studio" [level=2] [ref=e977]
+        - combobox [ref=e200] [cursor=pointer]:
+          - option "Select active project..."
+          - option "🎬 Mars Colony" [selected]
+          - option "🎬 Space Odyssey"
+      - generic [ref=e48]:
+        - button "Toggle light/dark theme" [ref=e49] [cursor=pointer]:
+          - img [ref=e50]
+        - button "Creative Copilot" [ref=e56] [cursor=pointer]:
+          - img [ref=e57]
+          - generic [ref=e60]: Creative Copilot
+    - main [ref=e61]:
+      - generic [ref=e978]:
+        - generic [ref=e979]:
+          - generic [ref=e980]:
+            - heading "🎥 Video Prompt Studio" [level=2] [ref=e981]
+            - text: Draft platform-specific video generation instructions optimized for Veo, Runway, and Kling models.
+          - button "Batch Generate All Video Prompts" [ref=e982] [cursor=pointer]:
+            - img [ref=e983]
+            - text: Batch Generate All Video Prompts
+        - generic [ref=e986]:
+          - button "Scene 1" [ref=e987] [cursor=pointer]
+          - button "Scene 2" [ref=e988] [cursor=pointer]
+          - button "Scene 3" [ref=e989] [cursor=pointer]
+          - button "Scene 4" [ref=e990] [cursor=pointer]
+          - button "Scene 5" [ref=e991] [cursor=pointer]
+          - button "Scene 6" [ref=e992] [cursor=pointer]
+        - generic [ref=e993]:
+          - generic [ref=e994] [cursor=pointer]:
+            - generic [ref=e995]:
+              - 'heading "Motion Configuration: Scene 1" [level=3] [ref=e996]'
+              - generic [ref=e997]: Empty
+            - generic [ref=e998]:
+              - generic [ref=e999]:
+                - generic [ref=e1000]: Framing Override
+                - combobox "Framing Override" [ref=e1002]:
+                  - option "Extreme Close-Up"
+                  - option "Close-Up"
+                  - option "Medium Close-Up" [selected]
+                  - option "Medium Shot"
+                  - option "Medium Long Shot"
+                  - option "Long Shot"
+                  - option "Extreme Long Shot"
+                  - option "Over-the-Shoulder"
+                  - option "Point of View"
+                  - option "Aerial / Drone"
+                  - option "Low Angle (Hero)"
+                  - option "High Angle"
+                  - option "Dutch Angle"
+                  - option "Two Shot"
+              - generic [ref=e1003]:
+                - generic [ref=e1004]: Camera Motion
+                - combobox "Camera Motion" [ref=e1006]:
+                  - option "Static"
+                  - option "Pan Left"
+                  - option "Pan Right"
+                  - option "Whip Pan"
+                  - option "Tilt Up"
+                  - option "Tilt Down"
+                  - option "Dolly In" [selected]
+                  - option "Dolly Out"
+                  - option "Truck Left"
+                  - option "Truck Right"
+                  - option "Crane Up"
+                  - option "Crane Down"
+                  - option "Orbit Clockwise"
+                  - option "Orbit Counter-CW"
+                  - option "Zoom In"
+                  - option "Zoom Out"
+                  - option "Crash Zoom"
+                  - option "Tracking Shot"
+                  - option "Steadicam"
+                  - option "Handheld"
+                  - option "FPV Drone"
+                  - option "Rack Focus"
+                  - option "Bullet Time"
+              - generic [ref=e1007]:
+                - generic [ref=e1008]: Speed Dial
+                - combobox "Speed Dial" [ref=e1010]:
+                  - option "Slow Movement"
+                  - option "Medium Speed" [selected]
+                  - option "Fast Panning"
+            - generic [ref=e1011]:
+              - generic [ref=e1012]: Camera Action / Motion Timeline (10 seconds total)
+              - generic [ref=e1013]:
+                - generic [ref=e1014]: 0s - 3s (Opening action)
+                - textbox "0s - 3s (Opening action)" [ref=e1016]:
+                  - /placeholder: Describe starting frame static layout or camera acceleration...
+              - generic [ref=e1017]:
+                - generic [ref=e1018]: 3s - 7s (Main action beat)
+                - textbox "3s - 7s (Main action beat)" [ref=e1020]:
+                  - /placeholder: Describe subject movements or physics simulations occurring in core clip...
+              - generic [ref=e1021]:
+                - generic [ref=e1022]: 7s - 10s (Transition alignment)
+                - textbox "7s - 10s (Transition alignment)" [ref=e1024]:
+                  - /placeholder: Describe closing visual layout or camera deceleration to match next scene...
+            - button "Generate Platform Prompts with AI" [ref=e1025]:
+              - img [ref=e1026]
+              - text: Generate Platform Prompts with AI
+          - generic [ref=e1030]:
+            - img [ref=e1031]
+            - heading "Prompts not drafted yet" [level=4] [ref=e1034]
+            - paragraph [ref=e1035]: Click "Generate" on the left to obtain customized prompts for Veo, Runway, and Kling.
+    - generic [ref=e85]:
+      - generic [ref=e86]:
+        - img [ref=e87]
+        - generic [ref=e89]:
+          - text: "Active Model:"
+          - strong [ref=e90]: Gemini (OpenAI-compatible) (gemini-2.5-flash)
+      - generic [ref=e91]:
+        - 'generic "HTTP 400: [{ \"error\": { \"code\": 400, \"message\": \"Please pass a valid API key\", \"status\": \"INVALID_ARGUMENT\" } } ]" [ref=e444]':
+          - img [ref=e93]
+          - text: "Disconnected (HTTP 400: [{ \"error\": { \"code\": 400, \"message\": \"Please pass a valid API key\", \"status\": \"INVALID_ARGUMENT\" } } ])"
+        - generic [ref=e95]: "|"
+        - generic [ref=e96]:
+          - text: "Session Tokens:"
+          - strong [ref=e97]: "0"

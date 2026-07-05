@@ -1,0 +1,55 @@
+- generic [ref=e3]:
+  - region "Notifications alt+T"
+  - generic [ref=e4]:
+    - generic [ref=e5]:
+      - img [ref=e7]
+      - generic [ref=e11]: Director Studio
+    - navigation [ref=e12]:
+      - link "Dashboard" [ref=e13] [cursor=pointer]:
+        - /url: "#/"
+        - img [ref=e14]
+        - generic [ref=e19]: Dashboard
+      - link "Idea Generator" [ref=e20] [cursor=pointer]:
+        - /url: "#/ideas"
+        - img [ref=e21]
+        - generic [ref=e23]: Idea Generator
+      - link "Character Studio" [ref=e24] [cursor=pointer]:
+        - /url: "#/characters"
+        - img [ref=e25]
+        - generic [ref=e28]: Character Studio
+      - generic [ref=e30]: Tools
+      - link "Prompt Library" [ref=e31] [cursor=pointer]:
+        - /url: "#/library"
+        - img [ref=e32]
+        - generic [ref=e34]: Prompt Library
+      - link "Settings" [ref=e35] [cursor=pointer]:
+        - /url: "#/settings"
+        - img [ref=e36]
+        - generic [ref=e39]: Settings
+    - button [ref=e41] [cursor=pointer]:
+      - img [ref=e42]
+  - generic [ref=e44]:
+    - banner [ref=e45]:
+      - heading "System Configuration" [level=2] [ref=e47]
+      - generic [ref=e48]:
+        - button "Toggle light/dark theme" [ref=e49] [cursor=pointer]:
+          - img [ref=e50]
+        - button "Creative Copilot" [ref=e56] [cursor=pointer]:
+          - img [ref=e57]
+          - generic [ref=e60]: Creative Copilot
+    - main [ref=e61]:
+      - generic [ref=e64]: Loading system configurations...
+    - generic [ref=e65]:
+      - generic [ref=e66]:
+        - img [ref=e67]
+        - generic [ref=e69]:
+          - text: "Active Model:"
+          - strong [ref=e70]: Gemini (OpenAI-compatible) (gemini-2.5-flash)
+      - generic [ref=e71]:
+        - generic "API Key missing" [ref=e72]:
+          - img [ref=e73]
+          - text: Disconnected (API Key missing)
+        - generic [ref=e75]: "|"
+        - generic [ref=e76]:
+          - text: "Session Tokens:"
+          - strong [ref=e77]: "0"

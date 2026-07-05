@@ -1,0 +1,192 @@
+- generic [ref=e3]:
+  - region "Notifications alt+T":
+    - list:
+      - listitem [ref=e78]:
+        - button "Close toast" [ref=e79] [cursor=pointer]:
+          - img [ref=e80]
+        - img [ref=e84]
+        - generic [ref=e87]: "Connection failed: HTTP 502: Unknown API error"
+  - generic [ref=e4]:
+    - generic [ref=e5]:
+      - img [ref=e7]
+      - generic [ref=e11]: Director Studio
+    - navigation [ref=e12]:
+      - link "Dashboard" [ref=e13] [cursor=pointer]:
+        - /url: "#/"
+        - img [ref=e14]
+        - generic [ref=e19]: Dashboard
+      - link "Idea Generator" [ref=e20] [cursor=pointer]:
+        - /url: "#/ideas"
+        - img [ref=e21]
+        - generic [ref=e23]: Idea Generator
+      - link "Character Studio" [ref=e24] [cursor=pointer]:
+        - /url: "#/characters"
+        - img [ref=e25]
+        - generic [ref=e28]: Character Studio
+      - generic [ref=e30]: Tools
+      - link "Prompt Library" [ref=e31] [cursor=pointer]:
+        - /url: "#/library"
+        - img [ref=e32]
+        - generic [ref=e34]: Prompt Library
+      - link "Settings" [ref=e35] [cursor=pointer]:
+        - /url: "#/settings"
+        - img [ref=e36]
+        - generic [ref=e39]: Settings
+    - button [ref=e41] [cursor=pointer]:
+      - img [ref=e42]
+  - generic [ref=e44]:
+    - banner [ref=e45]:
+      - generic [ref=e46]:
+        - heading "System Configuration" [level=2] [ref=e47]
+        - combobox [ref=e88] [cursor=pointer]:
+          - option "Select active project..." [selected]
+          - option "🎬 Mars Colony"
+          - option "🎬 Space Odyssey"
+      - generic [ref=e48]:
+        - button "Toggle light/dark theme" [ref=e49] [cursor=pointer]:
+          - img [ref=e50]
+        - button "Creative Copilot" [ref=e56] [cursor=pointer]:
+          - img [ref=e57]
+          - generic [ref=e60]: Creative Copilot
+    - main [ref=e61]:
+      - generic [ref=e89]:
+        - generic [ref=e90]:
+          - heading "⚙ System Configuration" [level=2] [ref=e91]
+          - paragraph [ref=e92]: Configure API connection endpoints, manage visual keywords, and backup database assets.
+        - generic [ref=e93]:
+          - button "API Config & Models" [ref=e94] [cursor=pointer]
+          - button "Custom Presets & Tags" [ref=e95] [cursor=pointer]
+          - button "Data Backup" [ref=e96] [cursor=pointer]
+        - generic [ref=e97]:
+          - generic [ref=e98] [cursor=pointer]:
+            - heading "API Routing Layer" [level=3] [ref=e99]:
+              - img [ref=e100]
+              - text: API Routing Layer
+            - generic [ref=e104]:
+              - generic [ref=e105]: Active AI Provider
+              - combobox "Active AI Provider" [ref=e107]:
+                - option "Gemini (OpenAI-compatible)"
+                - option "OpenRouter"
+                - option "Local Ollama (Ollama/LM Studio)"
+                - option "Custom OpenAI-Compatible Endpoint"
+                - option "9Router (Local Unified Proxy)" [selected]
+            - generic [ref=e108]:
+              - generic [ref=e109]: Provider Alias Name
+              - textbox "Provider Alias Name" [ref=e111]: 9Router (Local Unified Proxy)
+            - generic [ref=e112]:
+              - generic [ref=e113]: API Endpoint Base URL
+              - textbox "API Endpoint Base URL" [ref=e115]:
+                - /placeholder: https://...
+                - text: http://192.168.254.108:20128/v1
+            - generic [ref=e116]:
+              - generic [ref=e117]: API Key / Pass Token
+              - textbox "API Key / Pass Token" [ref=e119]:
+                - /placeholder: Enter your secret token...
+                - text: 9router
+            - generic [ref=e120]:
+              - generic [ref=e121]: Target LLM Model Identifier
+              - textbox "Target LLM Model Identifier" [ref=e123]:
+                - /placeholder: e.g. gemini-2.5-flash
+                - text: claude-3-5-sonnet
+            - generic [ref=e124]:
+              - generic [ref=e125]:
+                - generic [ref=e126]:
+                  - generic [ref=e127]: Temperature (Creativity)
+                  - strong [ref=e128]: "0.7"
+                - slider [ref=e129]: "0.7"
+              - generic [ref=e130]:
+                - generic [ref=e131]: Max Response Tokens
+                - spinbutton "Max Response Tokens" [ref=e133]: "8192"
+            - generic [ref=e134]:
+              - button "Test Connection" [ref=e135]:
+                - img [ref=e136]
+                - text: Test Connection
+              - button "Save Settings" [ref=e140]
+          - generic [ref=e141]:
+            - generic [ref=e142] [cursor=pointer]:
+              - heading "Endpoint Health Report" [level=4] [ref=e143]:
+                - img [ref=e144]
+                - text: Endpoint Health Report
+              - generic [ref=e146]:
+                - generic [ref=e147]:
+                  - text: "Model Checked:"
+                  - strong [ref=e148]: claude-3-5-sonnet
+                - generic [ref=e149]:
+                  - text: "Status:"
+                  - strong [ref=e150]: Connection Failed
+                - generic [ref=e151]: "HTTP 502: Unknown API error"
+            - generic [ref=e152] [cursor=pointer]:
+              - heading "Provider Setup Guide" [level=4] [ref=e153]:
+                - img [ref=e154]
+                - text: Provider Setup Guide
+              - paragraph [ref=e155]:
+                - text: For
+                - strong [ref=e156]: Google Gemini
+                - text: ":"
+              - list [ref=e157]:
+                - listitem [ref=e158]:
+                  - text: "Base URL:"
+                  - code [ref=e159]: https://generativelanguage.googleapis.com/v1beta/openai
+                - listitem [ref=e160]:
+                  - text: "Model:"
+                  - code [ref=e161]: gemini-2.5-flash
+                  - text: or
+                  - code [ref=e162]: gemini-2.5-pro
+                - listitem [ref=e163]: Enter your Gemini API key in the key field.
+              - paragraph [ref=e164]:
+                - text: For
+                - strong [ref=e165]: Local Ollama
+                - text: ":"
+              - list [ref=e166]:
+                - listitem [ref=e167]:
+                  - text: "Base URL:"
+                  - code [ref=e168]: http://localhost:11434/v1
+                - listitem [ref=e169]:
+                  - text: "Model:"
+                  - code [ref=e170]: llama3
+                  - text: ","
+                  - code [ref=e171]: mistral
+                  - text: ", or your loaded LLM tag"
+                - listitem [ref=e172]:
+                  - text: Enter
+                  - code [ref=e173]: ollama
+                  - text: in the key field.
+              - paragraph [ref=e174]:
+                - text: For
+                - strong [ref=e175]: Custom OpenAI-Compatible
+                - text: ":"
+              - list [ref=e176]:
+                - listitem [ref=e177]: Configure any compatible endpoint (DeepSeek, Groq, local vLLM, etc.).
+                - listitem [ref=e178]: Enter your specific Base URL, model identifier, and API auth key.
+              - paragraph [ref=e179]:
+                - text: For
+                - strong [ref=e180]: 9Router (Local Proxy)
+                - text: ":"
+              - list [ref=e181]:
+                - listitem [ref=e182]:
+                  - text: "Base URL:"
+                  - code [ref=e183]: http://localhost:20128/v1
+                - listitem [ref=e184]:
+                  - text: "Model:"
+                  - code [ref=e185]: claude-3-5-sonnet
+                  - text: ","
+                  - code [ref=e186]: gpt-4o
+                  - text: ", or standard routing tag"
+                - listitem [ref=e187]:
+                  - text: Enter
+                  - code [ref=e188]: 9router
+                  - text: in the key field.
+    - generic [ref=e65]:
+      - generic [ref=e66]:
+        - img [ref=e67]
+        - generic [ref=e69]:
+          - text: "Active Model:"
+          - strong [ref=e70]: 9Router (Local Unified Proxy) (claude-3-5-sonnet)
+      - generic [ref=e71]:
+        - 'generic "HTTP 502: Unknown API error" [ref=e189]':
+          - img [ref=e73]
+          - text: "Disconnected (HTTP 502: Unknown API error)"
+        - generic [ref=e75]: "|"
+        - generic [ref=e76]:
+          - text: "Session Tokens:"
+          - strong [ref=e77]: "0"

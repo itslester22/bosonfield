@@ -1,0 +1,191 @@
+- generic [ref=f4e3]:
+  - region "Notifications alt+T":
+    - list:
+      - listitem [ref=f4e190]:
+        - button "Close toast" [ref=f4e191] [cursor=pointer]:
+          - img [ref=f4e192]
+        - img [ref=f4e196]
+        - generic [ref=f4e199]: "Connection healthy! Active model: big-pickle"
+  - generic [ref=f4e4]:
+    - generic [ref=f4e5]:
+      - img [ref=f4e7]
+      - generic [ref=f4e11]: Director Studio
+    - navigation [ref=f4e12]:
+      - link "Dashboard" [ref=f4e13] [cursor=pointer]:
+        - /url: "#/"
+        - img [ref=f4e14]
+        - generic [ref=f4e19]: Dashboard
+      - link "Idea Generator" [ref=f4e20] [cursor=pointer]:
+        - /url: "#/ideas"
+        - img [ref=f4e21]
+        - generic [ref=f4e23]: Idea Generator
+      - link "Character Studio" [ref=f4e24] [cursor=pointer]:
+        - /url: "#/characters"
+        - img [ref=f4e25]
+        - generic [ref=f4e28]: Character Studio
+      - generic [ref=f4e30]: Tools
+      - link "Prompt Library" [ref=f4e31] [cursor=pointer]:
+        - /url: "#/library"
+        - img [ref=f4e32]
+        - generic [ref=f4e34]: Prompt Library
+      - link "Settings" [ref=f4e35] [cursor=pointer]:
+        - /url: "#/settings"
+        - img [ref=f4e36]
+        - generic [ref=f4e39]: Settings
+    - button [ref=f4e41] [cursor=pointer]:
+      - img [ref=f4e42]
+  - generic [ref=f4e44]:
+    - banner [ref=f4e45]:
+      - generic [ref=f4e46]:
+        - heading "System Configuration" [level=2] [ref=f4e47]
+        - combobox [ref=f4e48] [cursor=pointer]:
+          - option "Select active project..." [selected]
+          - option "🎬 Mars Colony"
+          - option "🎬 Space Odyssey"
+      - generic [ref=f4e49]:
+        - button "Toggle light/dark theme" [ref=f4e50] [cursor=pointer]:
+          - img [ref=f4e51]
+        - button "Creative Copilot" [ref=f4e57] [cursor=pointer]:
+          - img [ref=f4e58]
+          - generic [ref=f4e61]: Creative Copilot
+    - main [ref=f4e62]:
+      - generic [ref=f4e200]:
+        - generic [ref=f4e201]:
+          - heading "⚙ System Configuration" [level=2] [ref=f4e202]
+          - paragraph [ref=f4e203]: Configure API connection endpoints, manage visual keywords, and backup database assets.
+        - generic [ref=f4e204]:
+          - button "API Config & Models" [ref=f4e205] [cursor=pointer]
+          - button "Custom Presets & Tags" [ref=f4e206] [cursor=pointer]
+          - button "Data Backup" [ref=f4e207] [cursor=pointer]
+        - generic [ref=f4e208]:
+          - generic [ref=f4e209] [cursor=pointer]:
+            - heading "API Routing Layer" [level=3] [ref=f4e210]:
+              - img [ref=f4e211]
+              - text: API Routing Layer
+            - generic [ref=f4e215]:
+              - generic [ref=f4e216]: Active AI Provider
+              - combobox "Active AI Provider" [ref=f4e218]:
+                - option "Gemini (OpenAI-compatible)"
+                - option "OpenRouter"
+                - option "Local Ollama (Ollama/LM Studio)"
+                - option "Custom OpenAI-Compatible Endpoint"
+                - option "9Router (Local Unified Proxy)" [selected]
+            - generic [ref=f4e219]:
+              - generic [ref=f4e220]: Provider Alias Name
+              - textbox "Provider Alias Name" [ref=f4e222]: 9Router (Local Unified Proxy)
+            - generic [ref=f4e223]:
+              - generic [ref=f4e224]: API Endpoint Base URL
+              - textbox "API Endpoint Base URL" [ref=f4e226]:
+                - /placeholder: https://...
+                - text: http://192.168.254.108:20128/v1
+            - generic [ref=f4e227]:
+              - generic [ref=f4e228]: API Key / Pass Token
+              - textbox "API Key / Pass Token" [ref=f4e230]:
+                - /placeholder: Enter your secret token...
+                - text: sk-175254dbc409cd9b-4wpkpd-7e799a14
+            - generic [ref=f4e231]:
+              - generic [ref=f4e232]: Target LLM Model Identifier
+              - textbox "Target LLM Model Identifier" [ref=f4e234]:
+                - /placeholder: e.g. gemini-2.5-flash
+                - text: oc/big-pickle
+            - generic [ref=f4e235]:
+              - generic [ref=f4e236]:
+                - generic [ref=f4e237]:
+                  - generic [ref=f4e238]: Temperature (Creativity)
+                  - strong [ref=f4e239]: "0.7"
+                - slider [ref=f4e240]: "0.7"
+              - generic [ref=f4e241]:
+                - generic [ref=f4e242]: Max Response Tokens
+                - spinbutton "Max Response Tokens" [ref=f4e244]: "8192"
+            - generic [ref=f4e245]:
+              - button "Test Connection" [ref=f4e246]:
+                - img [ref=f4e247]
+                - text: Test Connection
+              - button "Save Settings" [ref=f4e251]
+          - generic [ref=f4e252]:
+            - generic [ref=f4e253] [cursor=pointer]:
+              - heading "Endpoint Health Report" [level=4] [ref=f4e254]:
+                - img [ref=f4e255]
+                - text: Endpoint Health Report
+              - generic [ref=f4e258]:
+                - generic [ref=f4e259]:
+                  - text: "Model Checked:"
+                  - strong [ref=f4e260]: big-pickle
+                - generic [ref=f4e261]:
+                  - text: "Status:"
+                  - strong [ref=f4e262]: Healthy Connection
+            - generic [ref=f4e263] [cursor=pointer]:
+              - heading "Provider Setup Guide" [level=4] [ref=f4e264]:
+                - img [ref=f4e265]
+                - text: Provider Setup Guide
+              - paragraph [ref=f4e266]:
+                - text: For
+                - strong [ref=f4e267]: Google Gemini
+                - text: ":"
+              - list [ref=f4e268]:
+                - listitem [ref=f4e269]:
+                  - text: "Base URL:"
+                  - code [ref=f4e270]: https://generativelanguage.googleapis.com/v1beta/openai
+                - listitem [ref=f4e271]:
+                  - text: "Model:"
+                  - code [ref=f4e272]: gemini-2.5-flash
+                  - text: or
+                  - code [ref=f4e273]: gemini-2.5-pro
+                - listitem [ref=f4e274]: Enter your Gemini API key in the key field.
+              - paragraph [ref=f4e275]:
+                - text: For
+                - strong [ref=f4e276]: Local Ollama
+                - text: ":"
+              - list [ref=f4e277]:
+                - listitem [ref=f4e278]:
+                  - text: "Base URL:"
+                  - code [ref=f4e279]: http://localhost:11434/v1
+                - listitem [ref=f4e280]:
+                  - text: "Model:"
+                  - code [ref=f4e281]: llama3
+                  - text: ","
+                  - code [ref=f4e282]: mistral
+                  - text: ", or your loaded LLM tag"
+                - listitem [ref=f4e283]:
+                  - text: Enter
+                  - code [ref=f4e284]: ollama
+                  - text: in the key field.
+              - paragraph [ref=f4e285]:
+                - text: For
+                - strong [ref=f4e286]: Custom OpenAI-Compatible
+                - text: ":"
+              - list [ref=f4e287]:
+                - listitem [ref=f4e288]: Configure any compatible endpoint (DeepSeek, Groq, local vLLM, etc.).
+                - listitem [ref=f4e289]: Enter your specific Base URL, model identifier, and API auth key.
+              - paragraph [ref=f4e290]:
+                - text: For
+                - strong [ref=f4e291]: 9Router (Local Proxy)
+                - text: ":"
+              - list [ref=f4e292]:
+                - listitem [ref=f4e293]:
+                  - text: "Base URL:"
+                  - code [ref=f4e294]: http://localhost:20128/v1
+                - listitem [ref=f4e295]:
+                  - text: "Model:"
+                  - code [ref=f4e296]: claude-3-5-sonnet
+                  - text: ","
+                  - code [ref=f4e297]: gpt-4o
+                  - text: ", or standard routing tag"
+                - listitem [ref=f4e298]:
+                  - text: Enter
+                  - code [ref=f4e299]: 9router
+                  - text: in the key field.
+    - generic [ref=f4e153]:
+      - generic [ref=f4e154]:
+        - img [ref=f4e155]
+        - generic [ref=f4e157]:
+          - text: "Active Model:"
+          - strong [ref=f4e158]: 9Router (Local Unified Proxy) (oc/big-pickle)
+      - generic [ref=f4e159]:
+        - generic [ref=f4e300]:
+          - img [ref=f4e301]
+          - text: Connected
+        - generic [ref=f4e163]: "|"
+        - generic [ref=f4e164]:
+          - text: "Session Tokens:"
+          - strong [ref=f4e165]: "0"

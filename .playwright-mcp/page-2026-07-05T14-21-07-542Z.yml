@@ -1,0 +1,316 @@
+- generic [ref=e3]:
+  - region "Notifications alt+T":
+    - list:
+      - listitem [ref=e1486]:
+        - button "Close toast" [ref=e1487] [cursor=pointer]:
+          - img [ref=e1488]
+        - img [ref=e1492]
+        - generic [ref=e1495]: Storyboard exported as Markdown!
+  - generic [ref=e4]:
+    - generic [ref=e5]:
+      - img [ref=e7]
+      - generic [ref=e11]: Director Studio
+    - navigation [ref=e12]:
+      - link "Dashboard" [ref=e13] [cursor=pointer]:
+        - /url: "#/"
+        - img [ref=e14]
+        - generic [ref=e19]: Dashboard
+      - link "Idea Generator" [ref=e20] [cursor=pointer]:
+        - /url: "#/ideas"
+        - img [ref=e21]
+        - generic [ref=e23]: Idea Generator
+      - link "Character Studio" [ref=e24] [cursor=pointer]:
+        - /url: "#/characters"
+        - img [ref=e25]
+        - generic [ref=e28]: Character Studio
+      - generic [ref=e643]: Mars Colony
+      - link "Storyboard" [ref=e644] [cursor=pointer]:
+        - /url: "#/project/proj_1783261163342_aftap/storyboard"
+        - img [ref=e645]
+        - generic [ref=e647]: Storyboard
+      - link "Image Prompts" [ref=e648] [cursor=pointer]:
+        - /url: "#/project/proj_1783261163342_aftap/images"
+        - img [ref=e649]
+        - generic [ref=e653]: Image Prompts
+      - link "Script Writer" [ref=e654] [cursor=pointer]:
+        - /url: "#/project/proj_1783261163342_aftap/scripts"
+        - img [ref=e655]
+        - generic [ref=e658]: Script Writer
+      - link "Video Prompts" [ref=e659] [cursor=pointer]:
+        - /url: "#/project/proj_1783261163342_aftap/video"
+        - img [ref=e660]
+        - generic [ref=e663]: Video Prompts
+      - link "Cinema Studio" [ref=e664] [cursor=pointer]:
+        - /url: "#/project/proj_1783261163342_aftap/cinema"
+        - img [ref=e665]
+        - generic [ref=e670]: Cinema Studio
+      - link "Export" [ref=e671] [cursor=pointer]:
+        - /url: "#/project/proj_1783261163342_aftap/export"
+        - img [ref=e672]
+        - generic [ref=e675]: Export
+      - generic [ref=e30]: Tools
+      - link "Prompt Library" [ref=e31] [cursor=pointer]:
+        - /url: "#/library"
+        - img [ref=e32]
+        - generic [ref=e34]: Prompt Library
+      - link "Settings" [ref=e35] [cursor=pointer]:
+        - /url: "#/settings"
+        - img [ref=e36]
+        - generic [ref=e39]: Settings
+    - button [ref=e41] [cursor=pointer]:
+      - img [ref=e42]
+  - generic [ref=e44]:
+    - banner [ref=e45]:
+      - generic [ref=e46]:
+        - heading "Export & Production Dashboard" [level=2] [ref=e1179]
+        - combobox [ref=e200] [cursor=pointer]:
+          - option "Select active project..."
+          - option "🎬 Mars Colony" [selected]
+          - option "🎬 Space Odyssey"
+      - generic [ref=e48]:
+        - button "Toggle light/dark theme" [ref=e49] [cursor=pointer]:
+          - img [ref=e50]
+        - button "Creative Copilot" [ref=e56] [cursor=pointer]:
+          - img [ref=e57]
+          - generic [ref=e60]: Creative Copilot
+    - main [ref=e61]:
+      - generic [ref=e1180]:
+        - generic [ref=e1181]:
+          - generic [ref=e1182]:
+            - heading "📤 Export & Workflow Dashboard" [level=2] [ref=e1183]
+            - text: Review production progress, copy scene prompts, compile narration files, and download final Markdown storyboards.
+          - generic [ref=e1184]:
+            - button "JSON Data" [ref=e1185] [cursor=pointer]:
+              - img [ref=e1187]
+              - text: JSON Data
+            - button "TTS Script" [ref=e1190] [cursor=pointer]:
+              - img [ref=e1192]
+              - text: TTS Script
+            - button "Markdown Storyboard" [active] [ref=e1195] [cursor=pointer]:
+              - img [ref=e1197]
+              - text: Markdown Storyboard
+        - generic [ref=e1200]:
+          - generic [ref=e1201]:
+            - heading "Workflow Checklist" [level=3] [ref=e1202]
+            - generic [ref=e1203] [cursor=pointer]:
+              - generic [ref=e1204]:
+                - img [ref=e1205]
+                - generic [ref=e1207]: Concept Idea Generated
+              - generic [ref=e1208]:
+                - img [ref=e1209]
+                - generic [ref=e1211]: popcorn Storyboard Detailed
+              - generic [ref=e1212]:
+                - img [ref=e1213]
+                - generic [ref=e1215]: Image Prompts Prepared
+              - generic [ref=e1216]:
+                - img [ref=e1217]
+                - generic [ref=e1219]: Narration Scripts Written
+              - generic [ref=e1220]:
+                - img [ref=e1221]
+                - generic [ref=e1223]: Video Prompts Prepared
+              - generic [ref=e1224]:
+                - img [ref=e1225]
+                - generic [ref=e1227]: Scene Images Rendered/Uploaded
+            - heading "Bulk Copy Actions" [level=3] [ref=e1228]
+            - generic [ref=e1229] [cursor=pointer]:
+              - button "Copy All Image Prompts" [ref=e1230]:
+                - img [ref=e1232]
+                - text: Copy All Image Prompts
+              - button "Copy All Voiceover Lines" [ref=e1235]:
+                - img [ref=e1237]
+                - text: Copy All Voiceover Lines
+              - generic [ref=e1240]:
+                - generic [ref=e1241]:
+                  - button "veo" [ref=e1242]
+                  - button "runway" [ref=e1243]
+                  - button "kling" [ref=e1244]
+                - button "Copy All VEO Video Prompts" [ref=e1245]:
+                  - img [ref=e1247]
+                  - text: Copy All VEO Video Prompts
+          - generic [ref=e1250]:
+            - heading "Storyboard Scene Bundle" [level=3] [ref=e1251]
+            - generic [ref=e1252]:
+              - generic [ref=e1253]:
+                - 'heading "Scene 1: Escape from Dust Storm (HOOK)" [level=4] [ref=e1254]'
+                - generic [ref=e1255]: no image
+              - generic [ref=e1256]:
+                - generic [ref=e1257]:
+                  - generic [ref=e1258]:
+                    - generic [ref=e1259]: "Image Prompt:"
+                    - button [ref=e1260] [cursor=pointer]:
+                      - img [ref=e1261]
+                  - generic [ref=e1264]: No image prompt drafted yet.
+                - generic [ref=e1265]:
+                  - generic [ref=e1266]:
+                    - generic [ref=e1267]: "Script Narration (4.8s):"
+                    - button [ref=e1268] [cursor=pointer]:
+                      - img [ref=e1269]
+                  - generic [ref=e1272]: "\"Sarah looked up. The sky was burning red. Time was running out.\" (SFX: Martian wind howl, electronic alert beeps)"
+                - generic [ref=e1273]:
+                  - generic [ref=e1274]:
+                    - generic [ref=e1275]: "Video prompt (Veo/Runway/Kling):"
+                    - generic [ref=e1276]:
+                      - button [ref=e1277] [cursor=pointer]:
+                        - img [ref=e1278]
+                      - button [ref=e1281] [cursor=pointer]:
+                        - img [ref=e1282]
+                      - button [ref=e1285] [cursor=pointer]:
+                        - img [ref=e1286]
+                  - generic [ref=e1289]:
+                    - strong [ref=e1291]: "Veo:"
+                    - strong [ref=e1293]: "Runway:"
+                    - strong [ref=e1295]: "Kling:"
+            - generic [ref=e1296]:
+              - generic [ref=e1297]:
+                - 'heading "Scene 2: Scene 2: Setup (SETUP)" [level=4] [ref=e1298]'
+                - generic [ref=e1299]: no image
+              - generic [ref=e1300]:
+                - generic [ref=e1301]:
+                  - generic [ref=e1302]:
+                    - generic [ref=e1303]: "Image Prompt:"
+                    - button [ref=e1304] [cursor=pointer]:
+                      - img [ref=e1305]
+                  - generic [ref=e1308]: No image prompt drafted yet.
+                - generic [ref=e1309]:
+                  - generic [ref=e1310]:
+                    - generic [ref=e1311]: "Script Narration (0s):"
+                    - button [ref=e1312] [cursor=pointer]:
+                      - img [ref=e1313]
+                  - generic [ref=e1316]: No dialogue script written yet.
+                - generic [ref=e1317]:
+                  - generic [ref=e1318]:
+                    - generic [ref=e1319]: "Video prompt (Veo/Runway/Kling):"
+                    - generic [ref=e1320]:
+                      - button [ref=e1321] [cursor=pointer]:
+                        - img [ref=e1322]
+                      - button [ref=e1325] [cursor=pointer]:
+                        - img [ref=e1326]
+                      - button [ref=e1329] [cursor=pointer]:
+                        - img [ref=e1330]
+                  - generic [ref=e1333]: No video generation prompts prepared yet.
+            - generic [ref=e1334]:
+              - generic [ref=e1335]:
+                - 'heading "Scene 3: Scene 3: Rising Action (RISING_ACTION)" [level=4] [ref=e1336]'
+                - generic [ref=e1337]: no image
+              - generic [ref=e1338]:
+                - generic [ref=e1339]:
+                  - generic [ref=e1340]:
+                    - generic [ref=e1341]: "Image Prompt:"
+                    - button [ref=e1342] [cursor=pointer]:
+                      - img [ref=e1343]
+                  - generic [ref=e1346]: No image prompt drafted yet.
+                - generic [ref=e1347]:
+                  - generic [ref=e1348]:
+                    - generic [ref=e1349]: "Script Narration (0s):"
+                    - button [ref=e1350] [cursor=pointer]:
+                      - img [ref=e1351]
+                  - generic [ref=e1354]: No dialogue script written yet.
+                - generic [ref=e1355]:
+                  - generic [ref=e1356]:
+                    - generic [ref=e1357]: "Video prompt (Veo/Runway/Kling):"
+                    - generic [ref=e1358]:
+                      - button [ref=e1359] [cursor=pointer]:
+                        - img [ref=e1360]
+                      - button [ref=e1363] [cursor=pointer]:
+                        - img [ref=e1364]
+                      - button [ref=e1367] [cursor=pointer]:
+                        - img [ref=e1368]
+                  - generic [ref=e1371]: No video generation prompts prepared yet.
+            - generic [ref=e1372]:
+              - generic [ref=e1373]:
+                - 'heading "Scene 4: Scene 4: Climax (CLIMAX)" [level=4] [ref=e1374]'
+                - generic [ref=e1375]: no image
+              - generic [ref=e1376]:
+                - generic [ref=e1377]:
+                  - generic [ref=e1378]:
+                    - generic [ref=e1379]: "Image Prompt:"
+                    - button [ref=e1380] [cursor=pointer]:
+                      - img [ref=e1381]
+                  - generic [ref=e1384]: No image prompt drafted yet.
+                - generic [ref=e1385]:
+                  - generic [ref=e1386]:
+                    - generic [ref=e1387]: "Script Narration (0s):"
+                    - button [ref=e1388] [cursor=pointer]:
+                      - img [ref=e1389]
+                  - generic [ref=e1392]: No dialogue script written yet.
+                - generic [ref=e1393]:
+                  - generic [ref=e1394]:
+                    - generic [ref=e1395]: "Video prompt (Veo/Runway/Kling):"
+                    - generic [ref=e1396]:
+                      - button [ref=e1397] [cursor=pointer]:
+                        - img [ref=e1398]
+                      - button [ref=e1401] [cursor=pointer]:
+                        - img [ref=e1402]
+                      - button [ref=e1405] [cursor=pointer]:
+                        - img [ref=e1406]
+                  - generic [ref=e1409]: No video generation prompts prepared yet.
+            - generic [ref=e1410]:
+              - generic [ref=e1411]:
+                - 'heading "Scene 5: Scene 5: Resolution (RESOLUTION)" [level=4] [ref=e1412]'
+                - generic [ref=e1413]: no image
+              - generic [ref=e1414]:
+                - generic [ref=e1415]:
+                  - generic [ref=e1416]:
+                    - generic [ref=e1417]: "Image Prompt:"
+                    - button [ref=e1418] [cursor=pointer]:
+                      - img [ref=e1419]
+                  - generic [ref=e1422]: No image prompt drafted yet.
+                - generic [ref=e1423]:
+                  - generic [ref=e1424]:
+                    - generic [ref=e1425]: "Script Narration (0s):"
+                    - button [ref=e1426] [cursor=pointer]:
+                      - img [ref=e1427]
+                  - generic [ref=e1430]: No dialogue script written yet.
+                - generic [ref=e1431]:
+                  - generic [ref=e1432]:
+                    - generic [ref=e1433]: "Video prompt (Veo/Runway/Kling):"
+                    - generic [ref=e1434]:
+                      - button [ref=e1435] [cursor=pointer]:
+                        - img [ref=e1436]
+                      - button [ref=e1439] [cursor=pointer]:
+                        - img [ref=e1440]
+                      - button [ref=e1443] [cursor=pointer]:
+                        - img [ref=e1444]
+                  - generic [ref=e1447]: No video generation prompts prepared yet.
+            - generic [ref=e1448]:
+              - generic [ref=e1449]:
+                - 'heading "Scene 6: Scene 6: Ending (ENDING)" [level=4] [ref=e1450]'
+                - generic [ref=e1451]: no image
+              - generic [ref=e1452]:
+                - generic [ref=e1453]:
+                  - generic [ref=e1454]:
+                    - generic [ref=e1455]: "Image Prompt:"
+                    - button [ref=e1456] [cursor=pointer]:
+                      - img [ref=e1457]
+                  - generic [ref=e1460]: No image prompt drafted yet.
+                - generic [ref=e1461]:
+                  - generic [ref=e1462]:
+                    - generic [ref=e1463]: "Script Narration (0s):"
+                    - button [ref=e1464] [cursor=pointer]:
+                      - img [ref=e1465]
+                  - generic [ref=e1468]: No dialogue script written yet.
+                - generic [ref=e1469]:
+                  - generic [ref=e1470]:
+                    - generic [ref=e1471]: "Video prompt (Veo/Runway/Kling):"
+                    - generic [ref=e1472]:
+                      - button [ref=e1473] [cursor=pointer]:
+                        - img [ref=e1474]
+                      - button [ref=e1477] [cursor=pointer]:
+                        - img [ref=e1478]
+                      - button [ref=e1481] [cursor=pointer]:
+                        - img [ref=e1482]
+                  - generic [ref=e1485]: No video generation prompts prepared yet.
+    - generic [ref=e85]:
+      - generic [ref=e86]:
+        - img [ref=e87]
+        - generic [ref=e89]:
+          - text: "Active Model:"
+          - strong [ref=e90]: Gemini (OpenAI-compatible) (gemini-2.5-flash)
+      - generic [ref=e91]:
+        - 'generic "HTTP 400: [{ \"error\": { \"code\": 400, \"message\": \"Please pass a valid API key\", \"status\": \"INVALID_ARGUMENT\" } } ]" [ref=e444]':
+          - img [ref=e93]
+          - text: "Disconnected (HTTP 400: [{ \"error\": { \"code\": 400, \"message\": \"Please pass a valid API key\", \"status\": \"INVALID_ARGUMENT\" } } ])"
+        - generic [ref=e95]: "|"
+        - generic [ref=e96]:
+          - text: "Session Tokens:"
+          - strong [ref=e97]: "0"

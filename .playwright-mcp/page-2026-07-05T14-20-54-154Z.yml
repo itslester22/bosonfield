@@ -1,0 +1,274 @@
+- generic [ref=e3]:
+  - region "Notifications alt+T":
+    - list:
+      - listitem [ref=e1169]:
+        - button "Close toast" [ref=e1170] [cursor=pointer]:
+          - img [ref=e1171]
+        - img [ref=e1175]
+        - generic [ref=e1178]: Applied cinema configs to Scene 1!
+  - generic [ref=e4]:
+    - generic [ref=e5]:
+      - img [ref=e7]
+      - generic [ref=e11]: Director Studio
+    - navigation [ref=e12]:
+      - link "Dashboard" [ref=e13] [cursor=pointer]:
+        - /url: "#/"
+        - img [ref=e14]
+        - generic [ref=e19]: Dashboard
+      - link "Idea Generator" [ref=e20] [cursor=pointer]:
+        - /url: "#/ideas"
+        - img [ref=e21]
+        - generic [ref=e23]: Idea Generator
+      - link "Character Studio" [ref=e24] [cursor=pointer]:
+        - /url: "#/characters"
+        - img [ref=e25]
+        - generic [ref=e28]: Character Studio
+      - generic [ref=e643]: Mars Colony
+      - link "Storyboard" [ref=e644] [cursor=pointer]:
+        - /url: "#/project/proj_1783261163342_aftap/storyboard"
+        - img [ref=e645]
+        - generic [ref=e647]: Storyboard
+      - link "Image Prompts" [ref=e648] [cursor=pointer]:
+        - /url: "#/project/proj_1783261163342_aftap/images"
+        - img [ref=e649]
+        - generic [ref=e653]: Image Prompts
+      - link "Script Writer" [ref=e654] [cursor=pointer]:
+        - /url: "#/project/proj_1783261163342_aftap/scripts"
+        - img [ref=e655]
+        - generic [ref=e658]: Script Writer
+      - link "Video Prompts" [ref=e659] [cursor=pointer]:
+        - /url: "#/project/proj_1783261163342_aftap/video"
+        - img [ref=e660]
+        - generic [ref=e663]: Video Prompts
+      - link "Cinema Studio" [ref=e664] [cursor=pointer]:
+        - /url: "#/project/proj_1783261163342_aftap/cinema"
+        - img [ref=e665]
+        - generic [ref=e670]: Cinema Studio
+      - link "Export" [ref=e671] [cursor=pointer]:
+        - /url: "#/project/proj_1783261163342_aftap/export"
+        - img [ref=e672]
+        - generic [ref=e675]: Export
+      - generic [ref=e30]: Tools
+      - link "Prompt Library" [ref=e31] [cursor=pointer]:
+        - /url: "#/library"
+        - img [ref=e32]
+        - generic [ref=e34]: Prompt Library
+      - link "Settings" [ref=e35] [cursor=pointer]:
+        - /url: "#/settings"
+        - img [ref=e36]
+        - generic [ref=e39]: Settings
+    - button [ref=e41] [cursor=pointer]:
+      - img [ref=e42]
+  - generic [ref=e44]:
+    - banner [ref=e45]:
+      - generic [ref=e46]:
+        - heading "Cinema Studio Controls" [level=2] [ref=e1060]
+        - combobox [ref=e200] [cursor=pointer]:
+          - option "Select active project..."
+          - option "🎬 Mars Colony" [selected]
+          - option "🎬 Space Odyssey"
+      - generic [ref=e48]:
+        - button "Toggle light/dark theme" [ref=e49] [cursor=pointer]:
+          - img [ref=e50]
+        - button "Creative Copilot" [ref=e56] [cursor=pointer]:
+          - img [ref=e57]
+          - generic [ref=e60]: Creative Copilot
+    - main [ref=e61]:
+      - generic [ref=e1061]:
+        - generic [ref=e1062]:
+          - generic [ref=e1063]:
+            - heading "🎯 Cinema Studio Controls" [level=2] [ref=e1064]
+            - text: Simulate virtual camera gears, calibrate focal length, sensor crop, color grade parameters, and lighting angles.
+          - button "Save Rig Settings" [active] [ref=e1065] [cursor=pointer]:
+            - img [ref=e1067]
+            - text: Save Rig Settings
+        - generic [ref=e1071]:
+          - button "Scene 1" [ref=e1072] [cursor=pointer]
+          - button "Scene 2" [ref=e1073] [cursor=pointer]
+          - button "Scene 3" [ref=e1074] [cursor=pointer]
+          - button "Scene 4" [ref=e1075] [cursor=pointer]
+          - button "Scene 5" [ref=e1076] [cursor=pointer]
+          - button "Scene 6" [ref=e1077] [cursor=pointer]
+        - generic [ref=e1078]:
+          - generic [ref=e1079]:
+            - generic [ref=e1080] [cursor=pointer]:
+              - heading "Camera Rig Setup" [level=3] [ref=e1081]:
+                - img [ref=e1082]
+                - text: Camera Rig Setup
+              - generic [ref=e1085]:
+                - generic [ref=e1086]:
+                  - generic [ref=e1087]: Shot Framing Type
+                  - combobox "Shot Framing Type" [ref=e1089]:
+                    - option "Extreme Close-Up"
+                    - option "Close-Up"
+                    - option "Medium Close-Up" [selected]
+                    - option "Medium Shot"
+                    - option "Medium Long Shot"
+                    - option "Long Shot"
+                    - option "Extreme Long Shot"
+                    - option "Over-the-Shoulder"
+                    - option "Point of View"
+                    - option "Aerial / Drone"
+                    - option "Low Angle (Hero)"
+                    - option "High Angle"
+                    - option "Dutch Angle"
+                    - option "Two Shot"
+                - generic [ref=e1090]:
+                  - generic [ref=e1091]: Angle Composition
+                  - combobox "Angle Composition" [ref=e1093]:
+                    - option "Eye Level Composition"
+                    - option "Low Angle (Dominance)" [selected]
+                    - option "High Angle (Submissive)"
+                    - option "Bird's Eye Overhead"
+                    - option "Worm's Eye Ground"
+                    - option "Dutch Tilt Tension"
+              - generic [ref=e1094]:
+                - generic [ref=e1095]:
+                  - generic [ref=e1096]: Lens Preset Select
+                  - combobox "Lens Preset Select" [ref=e1098]:
+                    - option "8mm Fisheye - Extreme distortion, immersive, VR-like"
+                    - option "14mm Ultra Wide - Vast landscapes, epic scale, slight distortion"
+                    - option "24mm Wide - Environmental portraits, establishing shots"
+                    - option "28mm Wide - Street photography, documentary feel"
+                    - option "35mm Standard Wide - Cinema standard, natural perspective, versatile"
+                    - option "50mm Normal - Human eye equivalent, neutral, portraiture"
+                    - option "85mm Short Telephoto - Portrait king, beautiful bokeh, compression"
+                    - option "135mm Telephoto - Strong compression, isolated subjects, dreamy"
+                    - option "200mm Long Telephoto - Extreme compression, sports, wildlife, voyeuristic"
+                    - option "40mm Anamorphic - Oval bokeh, horizontal flares, cinematic widescreen" [selected]
+                    - option "45mm Tilt-Shift - Miniature effect, selective focus plane"
+                    - option "100mm Macro - Extreme close-up, tiny details made huge"
+                - generic [ref=e1099]:
+                  - generic [ref=e1100]: Sensor Crop Type
+                  - combobox "Sensor Crop Type" [ref=e1102]:
+                    - option "Large Format / Full Frame (36x24mm)"
+                    - option "Hollywood Standard / Super 35" [selected]
+                    - option "Ultra Large Format / IMAX 70mm"
+                    - option "Retro Indie / 16mm Vintage Crop"
+              - generic [ref=e1103]:
+                - generic [ref=e1104]:
+                  - generic [ref=e1105]:
+                    - generic [ref=e1106]: Focal Length
+                    - strong [ref=e1107]: 40mm
+                  - slider [ref=e1108]: "40"
+                - generic [ref=e1109]:
+                  - generic [ref=e1110]:
+                    - generic [ref=e1111]: Aperture Speed (Bokeh)
+                    - strong [ref=e1112]: f/2
+                  - slider [ref=e1113]: "2"
+              - generic [ref=e1114]:
+                - generic [ref=e1115]:
+                  - generic [ref=e1116]: Camera Rig Movement
+                  - combobox "Camera Rig Movement" [ref=e1118]:
+                    - option "Static"
+                    - option "Pan Left"
+                    - option "Pan Right"
+                    - option "Whip Pan"
+                    - option "Tilt Up"
+                    - option "Tilt Down"
+                    - option "Dolly In" [selected]
+                    - option "Dolly Out"
+                    - option "Truck Left"
+                    - option "Truck Right"
+                    - option "Crane Up"
+                    - option "Crane Down"
+                    - option "Orbit Clockwise"
+                    - option "Orbit Counter-CW"
+                    - option "Zoom In"
+                    - option "Zoom Out"
+                    - option "Crash Zoom"
+                    - option "Tracking Shot"
+                    - option "Steadicam"
+                    - option "Handheld"
+                    - option "FPV Drone"
+                    - option "Rack Focus"
+                    - option "Bullet Time"
+                - generic [ref=e1119]:
+                  - generic [ref=e1120]: Rig Movement Speed
+                  - combobox "Rig Movement Speed" [ref=e1122]:
+                    - option "Slow & Gentle"
+                    - option "Medium Flow" [selected]
+                    - option "Whip / Crash Fast"
+            - generic [ref=e1123] [cursor=pointer]:
+              - heading "Atmospheric Lighting setup" [level=3] [ref=e1124]:
+                - img [ref=e1125]
+                - text: Atmospheric Lighting setup
+              - generic [ref=e1131]:
+                - generic [ref=e1132]:
+                  - generic [ref=e1133]: Light Setup Composition
+                  - combobox "Light Setup Composition" [ref=e1135]:
+                    - option "Rembrandt"
+                    - option "Butterfly / Paramount"
+                    - option "Split Lighting"
+                    - option "Loop Lighting"
+                    - option "Broad Lighting"
+                    - option "Golden Hour"
+                    - option "Blue Hour"
+                    - option "Neon / Cyberpunk"
+                    - option "Moonlight"
+                    - option "Candlelight"
+                    - option "Chiaroscuro"
+                    - option "Silhouette"
+                    - option "Rim Light"
+                    - option "Volumetric / God Rays"
+                    - option "Under Lighting"
+                    - option "Soft Box"
+                    - option "Ring Light"
+                    - option "Natural / Available" [selected]
+                - generic [ref=e1136]:
+                  - generic [ref=e1137]: Color Grade Style
+                  - combobox "Color Grade Style" [ref=e1139]:
+                    - option "Teal & Orange" [selected]
+                    - option "Bleach Bypass"
+                    - option "Warm Vintage"
+                    - option "Cold Blue"
+                    - option "Neon Pop"
+                    - option "Pastel Dream"
+                    - option "Monochrome"
+                    - option "Sepia"
+                    - option "Cross Processed"
+                    - option "Muted Earth Tones"
+              - generic [ref=e1140]:
+                - generic [ref=e1141]:
+                  - generic [ref=e1142]: Color Temperature (Kelvin)
+                  - strong [ref=e1143]: 5000K
+                - slider [ref=e1144]: "5000"
+              - generic [ref=e1145]:
+                - generic [ref=e1146]: Atmosphere & lens flares triggers
+                - generic [ref=e1147]:
+                  - generic [ref=e1148]:
+                    - checkbox "Volumetric Fog" [ref=e1149]
+                    - text: Volumetric Fog
+                  - generic [ref=e1150]:
+                    - checkbox "God Rays Light Beams" [ref=e1151]
+                    - text: God Rays Light Beams
+                  - generic [ref=e1152]:
+                    - checkbox "Anamorphic Lens Flare" [ref=e1153]
+                    - text: Anamorphic Lens Flare
+          - generic [ref=e1154]:
+            - generic [ref=e1155] [cursor=pointer]:
+              - heading "Live Compiled Camera Script Snippet" [level=3] [ref=e1156]
+              - generic [ref=e1157]: medium close-up shot, looking up from low angle, with a medium dolly in, shot on a 40mm Anamorphic (Kowa Anamorphic), f/2, Super 35 sensor aesthetic
+              - generic [ref=e1158]:
+                - img [ref=e1159]
+                - generic [ref=e1161]: Camera details will automatically append to the bottom of the scene's Image Prompt.
+            - generic [ref=e1162] [cursor=pointer]:
+              - heading "Live Compiled Lighting Script Snippet" [level=3] [ref=e1163]
+              - generic [ref=e1164]: natural ambient lighting, warm 5000K color temperature, teal orange color graded
+              - generic [ref=e1165]:
+                - img [ref=e1166]
+                - generic [ref=e1168]: Lighting details will append directly after camera layers in prompt assemblies.
+    - generic [ref=e85]:
+      - generic [ref=e86]:
+        - img [ref=e87]
+        - generic [ref=e89]:
+          - text: "Active Model:"
+          - strong [ref=e90]: Gemini (OpenAI-compatible) (gemini-2.5-flash)
+      - generic [ref=e91]:
+        - 'generic "HTTP 400: [{ \"error\": { \"code\": 400, \"message\": \"Please pass a valid API key\", \"status\": \"INVALID_ARGUMENT\" } } ]" [ref=e444]':
+          - img [ref=e93]
+          - text: "Disconnected (HTTP 400: [{ \"error\": { \"code\": 400, \"message\": \"Please pass a valid API key\", \"status\": \"INVALID_ARGUMENT\" } } ])"
+        - generic [ref=e95]: "|"
+        - generic [ref=e96]:
+          - text: "Session Tokens:"
+          - strong [ref=e97]: "0"

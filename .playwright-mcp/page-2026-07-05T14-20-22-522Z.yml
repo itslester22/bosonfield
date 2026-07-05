@@ -1,0 +1,157 @@
+- generic [ref=e3]:
+  - region "Notifications alt+T"
+  - generic [ref=e4]:
+    - generic [ref=e5]:
+      - img [ref=e7]
+      - generic [ref=e11]: Director Studio
+    - navigation [ref=e12]:
+      - link "Dashboard" [ref=e13] [cursor=pointer]:
+        - /url: "#/"
+        - img [ref=e14]
+        - generic [ref=e19]: Dashboard
+      - link "Idea Generator" [ref=e20] [cursor=pointer]:
+        - /url: "#/ideas"
+        - img [ref=e21]
+        - generic [ref=e23]: Idea Generator
+      - link "Character Studio" [ref=e24] [cursor=pointer]:
+        - /url: "#/characters"
+        - img [ref=e25]
+        - generic [ref=e28]: Character Studio
+      - generic [ref=e643]: Mars Colony
+      - link "Storyboard" [ref=e644] [cursor=pointer]:
+        - /url: "#/project/proj_1783261163342_aftap/storyboard"
+        - img [ref=e645]
+        - generic [ref=e647]: Storyboard
+      - link "Image Prompts" [ref=e648] [cursor=pointer]:
+        - /url: "#/project/proj_1783261163342_aftap/images"
+        - img [ref=e649]
+        - generic [ref=e653]: Image Prompts
+      - link "Script Writer" [active] [ref=e654] [cursor=pointer]:
+        - /url: "#/project/proj_1783261163342_aftap/scripts"
+        - img [ref=e655]
+        - generic [ref=e658]: Script Writer
+      - link "Video Prompts" [ref=e659] [cursor=pointer]:
+        - /url: "#/project/proj_1783261163342_aftap/video"
+        - img [ref=e660]
+        - generic [ref=e663]: Video Prompts
+      - link "Cinema Studio" [ref=e664] [cursor=pointer]:
+        - /url: "#/project/proj_1783261163342_aftap/cinema"
+        - img [ref=e665]
+        - generic [ref=e670]: Cinema Studio
+      - link "Export" [ref=e671] [cursor=pointer]:
+        - /url: "#/project/proj_1783261163342_aftap/export"
+        - img [ref=e672]
+        - generic [ref=e675]: Export
+      - generic [ref=e30]: Tools
+      - link "Prompt Library" [ref=e31] [cursor=pointer]:
+        - /url: "#/library"
+        - img [ref=e32]
+        - generic [ref=e34]: Prompt Library
+      - link "Settings" [ref=e35] [cursor=pointer]:
+        - /url: "#/settings"
+        - img [ref=e36]
+        - generic [ref=e39]: Settings
+    - button [ref=e41] [cursor=pointer]:
+      - img [ref=e42]
+  - generic [ref=e44]:
+    - banner [ref=e45]:
+      - generic [ref=e46]:
+        - heading "Script Writer" [level=2] [ref=e908]
+        - combobox [ref=e200] [cursor=pointer]:
+          - option "Select active project..."
+          - option "🎬 Mars Colony" [selected]
+          - option "🎬 Space Odyssey"
+      - generic [ref=e48]:
+        - button "Toggle light/dark theme" [ref=e49] [cursor=pointer]:
+          - img [ref=e50]
+        - button "Creative Copilot" [ref=e56] [cursor=pointer]:
+          - img [ref=e57]
+          - generic [ref=e60]: Creative Copilot
+    - main [ref=e61]:
+      - generic [ref=e909]:
+        - generic [ref=e910]:
+          - generic [ref=e911]:
+            - heading "📝 Script Writer" [level=2] [ref=e912]
+            - text: Draft voiceover dialogue, pacing cues, sound effects, and transitions. Maintain strict duration limits.
+          - generic [ref=e913]:
+            - button "Compile VO Script" [ref=e914] [cursor=pointer]:
+              - img [ref=e915]
+              - text: Compile VO Script
+            - button "Batch Draft All Scripts" [ref=e918] [cursor=pointer]:
+              - img [ref=e919]
+              - text: Batch Draft All Scripts
+        - generic [ref=e922]:
+          - button "Scene 1" [ref=e923] [cursor=pointer]
+          - button "Scene 2" [ref=e924] [cursor=pointer]
+          - button "Scene 3" [ref=e925] [cursor=pointer]
+          - button "Scene 4" [ref=e926] [cursor=pointer]
+          - button "Scene 5" [ref=e927] [cursor=pointer]
+          - button "Scene 6" [ref=e928] [cursor=pointer]
+        - generic [ref=e929]:
+          - generic [ref=e930] [cursor=pointer]:
+            - generic [ref=e931]:
+              - 'heading "Script Details: Scene 1" [level=3] [ref=e932]'
+              - generic [ref=e933]: Empty
+            - generic [ref=e934]:
+              - generic [ref=e935]:
+                - generic [ref=e936]: Narration Voice Style
+                - combobox "Narration Voice Style" [ref=e938]:
+                  - option "Dramatic / Cinematic" [selected]
+                  - option "Casual / Friendly"
+                  - option "Energetic / Fast-paced"
+                  - option "Whispery / Suspenseful"
+                  - option "Authoritative / Documentarian"
+                  - option "Playful / Comedy"
+                  - option "Inspirational / Motivating"
+              - generic [ref=e939]:
+                - generic [ref=e940]:
+                  - generic [ref=e941]: Emotion Intensity
+                  - strong [ref=e942]: Level 5/10
+                - slider [ref=e943]: "5"
+            - generic [ref=e944]:
+              - generic [ref=e945]: Audio Narration / Voiceover Script
+              - textbox "Audio Narration / Voiceover Script" [ref=e946]:
+                - /placeholder: Type voiceover script text here... Keep it under 25 words.
+            - generic [ref=e948]:
+              - img [ref=e949]
+              - generic [ref=e952]:
+                - text: "Words:"
+                - strong [ref=e953]: 0 / 25
+                - text: "| Est. Duration:"
+                - strong [ref=e954]: 0.0s / 10s
+            - button "Draft Scene Script with AI" [ref=e955]:
+              - img [ref=e956]
+              - text: Draft Scene Script with AI
+          - generic [ref=e959] [cursor=pointer]:
+            - heading "Sound & Pacing Context" [level=3] [ref=e960]
+            - generic [ref=e961]:
+              - generic [ref=e962]: Background Music Mood
+              - textbox "Background Music Mood" [ref=e964]:
+                - /placeholder: e.g. dark synthwave, slow epic orchestral strings
+            - generic [ref=e965]:
+              - generic [ref=e966]: Sound Effects (SFX)
+              - textbox "Sound Effects (SFX)" [ref=e968]:
+                - /placeholder: e.g. low rumbling wind, distant metal clangs
+              - generic [ref=e969]: Separate by commas
+            - generic [ref=e970]:
+              - generic [ref=e971]: Scene Transition
+              - textbox "Scene Transition" [ref=e973]:
+                - /placeholder: e.g. smash cut, slow cross dissolve
+            - generic [ref=e974]:
+              - generic [ref=e975]: Voice Pacing Notes
+              - textbox "Voice Pacing Notes" [ref=e976]:
+                - /placeholder: e.g. Pause for 1 second after first word, whisper...
+    - generic [ref=e85]:
+      - generic [ref=e86]:
+        - img [ref=e87]
+        - generic [ref=e89]:
+          - text: "Active Model:"
+          - strong [ref=e90]: Gemini (OpenAI-compatible) (gemini-2.5-flash)
+      - generic [ref=e91]:
+        - 'generic "HTTP 400: [{ \"error\": { \"code\": 400, \"message\": \"Please pass a valid API key\", \"status\": \"INVALID_ARGUMENT\" } } ]" [ref=e444]':
+          - img [ref=e93]
+          - text: "Disconnected (HTTP 400: [{ \"error\": { \"code\": 400, \"message\": \"Please pass a valid API key\", \"status\": \"INVALID_ARGUMENT\" } } ])"
+        - generic [ref=e95]: "|"
+        - generic [ref=e96]:
+          - text: "Session Tokens:"
+          - strong [ref=e97]: "0"
