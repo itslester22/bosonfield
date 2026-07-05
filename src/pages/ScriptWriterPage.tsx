@@ -179,6 +179,119 @@ export const ScriptWriterPage: React.FC = () => {
     return '🇺🇸 🚺 Heart ❤️';
   };
 
+  const fetchGradioAudio = async (gradioBase: string, text: string, mappedVoice: string, rate: number): Promise<string> => {
+    const sessionHash = Math.random().toString(36).substring(2, 13);
+    
+    // 1. Try Gradio 5 route first
+    let joinUrl = `${gradioBase}/gradio_api/queue/join`;
+    let dataUrl = `${gradioBase}/gradio_api/queue/data?session_hash=${sessionHash}`;
+    let filePrefix = `${gradioBase}/gradio_api/file=`;
+    
+    let response = await fetch(joinUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        data: [text, mappedVoice, rate, 'WAV'],
+        event_data: null,
+        fn_index: 0,
+        trigger_id: 9,
+        session_hash: sessionHash
+      })
+    });
+    
+    // 2. Fall back to Gradio 4 queue routes if Gradio 5 is not found
+    if (response.status === 404) {
+      joinUrl = `${gradioBase}/queue/join`;
+      dataUrl = `${gradioBase}/queue/data?session_hash=${sessionHash}`;
+      filePrefix = `${gradioBase}/file=`;
+      
+      response = await fetch(joinUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          data: [text, mappedVoice, rate, 'WAV'],
+          event_data: null,
+          fn_index: 0,
+          trigger_id: 9,
+          session_hash: sessionHash
+        })
+      });
+    }
+    
+    // 3. Fall back to legacy direct prediction /api/predict if both queue methods return 404
+    if (response.status === 404) {
+      const directUrl = `${gradioBase}/api/predict`;
+      const directResponse = await fetch(directUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          data: [text, mappedVoice, rate, 'WAV'],
+          api_name: '/generate_first'
+        })
+      });
+      
+      if (!directResponse.ok) {
+        throw new Error(`Direct Gradio endpoint failed: ${directResponse.status}`);
+      }
+      
+      const result = await directResponse.json();
+      const fileData = result.data?.[0];
+      const filePath = typeof fileData === 'string' ? fileData : (fileData?.name || fileData?.path);
+      if (!filePath) throw new Error('Direct predict returned no filepath');
+      
+      return `${gradioBase}/file=${encodeURIComponent(filePath)}`;
+    }
+
+    if (!response.ok) {
+      throw new Error(`Failed to join Gradio queue: ${response.status}`);
+    }
+
+    const { event_id } = await response.json();
+
+    return new Promise((resolve, reject) => {
+      const eventSource = new EventSource(dataUrl);
+      
+      const timeout = setTimeout(() => {
+        eventSource.close();
+        reject(new Error('Audio generation timed out (30s limit).'));
+      }, 30000);
+
+      eventSource.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          if (data.msg === 'process_completed') {
+            clearTimeout(timeout);
+            eventSource.close();
+            if (data.success && data.output?.data?.[0]) {
+              const fileData = data.output.data[0];
+              const filePath = typeof fileData === 'string' ? fileData : (fileData?.name || fileData?.path);
+              if (filePath) {
+                // If path is full system path, Gradio serves files under /file=[path] or /gradio_api/file=[path]
+                resolve(`${filePrefix}${encodeURIComponent(filePath)}`);
+              } else {
+                reject(new Error('Gradio did not return a valid audio file path.'));
+              }
+            } else {
+              reject(new Error(data.output?.error || 'Gradio process failed to generate audio.'));
+            }
+          } else if (data.msg === 'process_failed') {
+            clearTimeout(timeout);
+            eventSource.close();
+            reject(new Error('Gradio audio generation process failed.'));
+          }
+        } catch (e) {
+          // Ignore parse errors on handshake/heartbeat messages
+        }
+      };
+
+      eventSource.onerror = (err) => {
+        clearTimeout(timeout);
+        eventSource.close();
+        reject(new Error('Gradio event stream closed unexpectedly.'));
+      };
+    });
+  };
+
   const handlePlayTTS = async (text: string) => {
     if (!text.trim()) {
       toast.error('No narration text to read.');
@@ -195,35 +308,7 @@ export const ScriptWriterPage: React.FC = () => {
         if (isGradio) {
           const gradioBase = kokoroUrl.split('/api/')[0].replace(/\/+$/, '');
           const mappedVoice = mapToGradioVoice(kokoroVoice);
-
-          const response = await fetch(`${gradioBase}/api/predict`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              data: [
-                text,
-                mappedVoice,
-                speechRate,
-                'WAV',
-              ],
-              api_name: '/generate_first',
-            }),
-          });
-
-          if (!response.ok) {
-            throw new Error(`Gradio local returned status ${response.status}`);
-          }
-
-          const result = await response.json();
-          const fileData = result.data?.[0];
-          const filePath = typeof fileData === 'string' ? fileData : (fileData?.name || fileData?.path);
-          
-          if (!filePath) {
-            throw new Error('Gradio did not return a valid audio file path.');
-          }
-
-          // If path is full system path, Gradio serves files under /file=[path]
-          audioUrl = `${gradioBase}/file=${encodeURIComponent(filePath)}`;
+          audioUrl = await fetchGradioAudio(gradioBase, text, mappedVoice, speechRate);
         } else {
           const response = await fetch(kokoroUrl, {
             method: 'POST',
@@ -268,8 +353,8 @@ export const ScriptWriterPage: React.FC = () => {
         audio.play();
       } catch (err) {
         toast.dismiss(loadToast);
-        console.warn('Local Kokoro service not running or blocked by CORS:', err);
-        toast.error('Pinokio Kokoro offline. Falling back to native robot speech...');
+        console.warn('Local Kokoro service error:', err);
+        toast.error('Pinokio Kokoro offline or returned an error. Falling back to native speech...');
         // Graceful fallback
         setIsPlayingTTS(false);
         runNativeSpeech(text);
@@ -337,28 +422,7 @@ export const ScriptWriterPage: React.FC = () => {
           if (isGradio) {
             const gradioBase = kokoroUrl.split('/api/')[0].replace(/\/+$/, '');
             const mappedVoice = mapToGradioVoice(kokoroVoice);
-            
-            const response = await fetch(`${gradioBase}/api/predict`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                data: [
-                  text,
-                  mappedVoice,
-                  speechRate,
-                  'WAV',
-                ],
-                api_name: '/generate_first',
-              }),
-            });
-            if (!response.ok) throw new Error('API failed');
-
-            const result = await response.json();
-            const fileData = result.data?.[0];
-            const filePath = typeof fileData === 'string' ? fileData : (fileData?.name || fileData?.path);
-            if (!filePath) throw new Error('No audio path');
-            
-            audioUrl = `${gradioBase}/file=${encodeURIComponent(filePath)}`;
+            audioUrl = await fetchGradioAudio(gradioBase, text, mappedVoice, speechRate);
           } else {
             const response = await fetch(kokoroUrl, {
               method: 'POST',
