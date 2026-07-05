@@ -130,6 +130,55 @@ export const ScriptWriterPage: React.FC = () => {
     setIsPausedTTS(false);
   };
 
+  const mapToGradioVoice = (voiceKey: string): string => {
+    const cleanKey = voiceKey.toLowerCase().replace(/[^a-z0-9_]/g, '');
+    const mapping: Record<string, string> = {
+      af_heart: '🇺🇸 🚺 Heart ❤️',
+      af_bella: '🇺🇸 🚺 Bella 🔥',
+      af_nicole: '🇺🇸 🚺 Nicole 🎧',
+      af_aoede: '🇺🇸 🚺 Aoede',
+      af_kore: '🇺┌ 🚺 Kore',
+      af_sarah: '🇺🇸 🚺 Sarah',
+      af_nova: '🇺🇸 🚺 Nova',
+      af_sky: '🇺🇸 🚺 Sky',
+      af_alloy: '🇺🇸 🚺 Alloy',
+      af_jessica: '🇺🇸 🚺 Jessica',
+      af_river: '🇺🇸 🚺 River',
+      am_michael: '🇺🇸 🚹 Michael',
+      am_fenrir: '🇺🇸 🚹 Fenrir',
+      am_puck: '🇺🇸 🚹 Puck',
+      am_echo: '🇺🇸 🚹 Echo',
+      am_eric: '🇺🇸 🚹 Eric',
+      am_liam: '🇺🇸 🚹 Liam',
+      am_onyx: '🇺🇸 🚹 Onyx',
+      am_adam: '🇺🇸 🚹 Adam',
+      bf_emma: '🇬🇧 🚺 Emma',
+      bf_isabella: '🇬🇧 🚺 Isabella',
+      bf_alice: '🇬🇧 🚺 Alice',
+      bf_lily: '🇬🇧 🚺 Lily',
+      bm_george: '🇬🇧 🚹 George',
+      bm_fable: '🇬🇧 🚹 Fable',
+      bm_lewis: '🇬🇧 🚹 Lewis',
+      bm_daniel: '🇬🇧 🚹 Daniel',
+      pf_dora: 'PF 🚺 Dora',
+      pm_alex: 'PM 🚹 Alex',
+      pm_santa: 'PM 🚹 Santa',
+      it_sara: '🇮🇹 🚺 Sara',
+      it_nicola: '🇮🇹 🚹 Nicola',
+    };
+    
+    if (mapping[voiceKey]) return mapping[voiceKey];
+    if (mapping[cleanKey]) return mapping[cleanKey];
+
+    const key = voiceKey.toLowerCase();
+    for (const [k, v] of Object.entries(mapping)) {
+      if (k.includes(key) || key.includes(k) || v.toLowerCase().includes(key)) {
+        return v;
+      }
+    }
+    return '🇺🇸 🚺 Heart ❤️';
+  };
+
   const handlePlayTTS = async (text: string) => {
     if (!text.trim()) {
       toast.error('No narration text to read.');
@@ -145,16 +194,19 @@ export const ScriptWriterPage: React.FC = () => {
 
         if (isGradio) {
           const gradioBase = kokoroUrl.split('/api/')[0];
+          const mappedVoice = mapToGradioVoice(kokoroVoice);
+
           const response = await fetch(`${gradioBase}/api/predict`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               data: [
                 text,
-                kokoroVoice,
+                mappedVoice,
                 speechRate,
+                'WAV',
               ],
-              fn_index: 0,
+              api_name: '/generate_first',
             }),
           });
 
@@ -164,13 +216,14 @@ export const ScriptWriterPage: React.FC = () => {
 
           const result = await response.json();
           const fileData = result.data?.[0];
-          const filePath = typeof fileData === 'string' ? fileData : fileData?.name;
+          const filePath = typeof fileData === 'string' ? fileData : (fileData?.name || fileData?.path);
           
           if (!filePath) {
             throw new Error('Gradio did not return a valid audio file path.');
           }
 
-          audioUrl = `${gradioBase}/file=${filePath}`;
+          // If path is full system path, Gradio serves files under /file=[path]
+          audioUrl = `${gradioBase}/file=${encodeURIComponent(filePath)}`;
         } else {
           const response = await fetch(kokoroUrl, {
             method: 'POST',
@@ -283,22 +336,29 @@ export const ScriptWriterPage: React.FC = () => {
 
           if (isGradio) {
             const gradioBase = kokoroUrl.split('/api/')[0];
+            const mappedVoice = mapToGradioVoice(kokoroVoice);
+            
             const response = await fetch(`${gradioBase}/api/predict`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
-                data: [text, kokoroVoice, speechRate],
-                fn_index: 0,
+                data: [
+                  text,
+                  mappedVoice,
+                  speechRate,
+                  'WAV',
+                ],
+                api_name: '/generate_first',
               }),
             });
             if (!response.ok) throw new Error('API failed');
 
             const result = await response.json();
             const fileData = result.data?.[0];
-            const filePath = typeof fileData === 'string' ? fileData : fileData?.name;
+            const filePath = typeof fileData === 'string' ? fileData : (fileData?.name || fileData?.path);
             if (!filePath) throw new Error('No audio path');
             
-            audioUrl = `${gradioBase}/file=${filePath}`;
+            audioUrl = `${gradioBase}/file=${encodeURIComponent(filePath)}`;
           } else {
             const response = await fetch(kokoroUrl, {
               method: 'POST',
