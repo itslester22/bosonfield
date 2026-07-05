@@ -140,26 +140,59 @@ export const ScriptWriterPage: React.FC = () => {
       setIsPlayingTTS(true);
       const loadToast = toast.loading('Synthesizing local AI voiceover...');
       try {
-        const response = await fetch(kokoroUrl, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            model: 'kokoro',
-            input: text,
-            voice: kokoroVoice,
-            response_format: 'mp3',
-            speed: speechRate,
-          }),
-        });
+        const isGradio = kokoroUrl.includes('7860') || kokoroUrl.includes('/predict');
+        let audioUrl = '';
 
-        if (!response.ok) {
-          throw new Error(`Server returned HTTP ${response.status}`);
+        if (isGradio) {
+          const gradioBase = kokoroUrl.split('/api/')[0];
+          const response = await fetch(`${gradioBase}/api/predict`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              data: [
+                text,
+                kokoroVoice,
+                speechRate,
+              ],
+              fn_index: 0,
+            }),
+          });
+
+          if (!response.ok) {
+            throw new Error(`Gradio local returned status ${response.status}`);
+          }
+
+          const result = await response.json();
+          const fileData = result.data?.[0];
+          const filePath = typeof fileData === 'string' ? fileData : fileData?.name;
+          
+          if (!filePath) {
+            throw new Error('Gradio did not return a valid audio file path.');
+          }
+
+          audioUrl = `${gradioBase}/file=${filePath}`;
+        } else {
+          const response = await fetch(kokoroUrl, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              model: 'kokoro',
+              input: text,
+              voice: kokoroVoice,
+              response_format: 'mp3',
+              speed: speechRate,
+            }),
+          });
+
+          if (!response.ok) {
+            throw new Error(`Server returned HTTP ${response.status}`);
+          }
+
+          const blob = await response.blob();
+          audioUrl = URL.createObjectURL(blob);
         }
-
-        const blob = await response.blob();
-        const audioUrl = URL.createObjectURL(blob);
         
         if (activeAudio) {
           activeAudio.pause();
@@ -245,22 +278,46 @@ export const ScriptWriterPage: React.FC = () => {
         const loadToast = toast.loading(`Synthesizing Scene ${s.sceneNumber} locally...`);
 
         try {
-          const response = await fetch(kokoroUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              model: 'kokoro',
-              input: text,
-              voice: kokoroVoice,
-              response_format: 'mp3',
-              speed: speechRate,
-            }),
-          });
-          
-          if (!response.ok) throw new Error('API failed');
+          const isGradio = kokoroUrl.includes('7860') || kokoroUrl.includes('/predict');
+          let audioUrl = '';
 
-          const blob = await response.blob();
-          const audioUrl = URL.createObjectURL(blob);
+          if (isGradio) {
+            const gradioBase = kokoroUrl.split('/api/')[0];
+            const response = await fetch(`${gradioBase}/api/predict`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                data: [text, kokoroVoice, speechRate],
+                fn_index: 0,
+              }),
+            });
+            if (!response.ok) throw new Error('API failed');
+
+            const result = await response.json();
+            const fileData = result.data?.[0];
+            const filePath = typeof fileData === 'string' ? fileData : fileData?.name;
+            if (!filePath) throw new Error('No audio path');
+            
+            audioUrl = `${gradioBase}/file=${filePath}`;
+          } else {
+            const response = await fetch(kokoroUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                model: 'kokoro',
+                input: text,
+                voice: kokoroVoice,
+                response_format: 'mp3',
+                speed: speechRate,
+              }),
+            });
+            
+            if (!response.ok) throw new Error('API failed');
+
+            const blob = await response.blob();
+            audioUrl = URL.createObjectURL(blob);
+          }
+
           const audio = new Audio(audioUrl);
           setActiveAudio(audio);
           
