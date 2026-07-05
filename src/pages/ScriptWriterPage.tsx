@@ -35,6 +35,31 @@ export const ScriptWriterPage: React.FC = () => {
   const [isPausedTTS, setIsPausedTTS] = useState<boolean>(false);
   const [isPlayingFullScript, setIsPlayingFullScript] = useState<boolean>(false);
 
+  // Local Kokoro API configurations
+  const [useLocalKokoro, setUseLocalKokoro] = useState<boolean>(() => {
+    return localStorage.getItem('use_local_kokoro') === 'true';
+  });
+  const [kokoroUrl, setKokoroUrl] = useState<string>(() => {
+    return localStorage.getItem('kokoro_url') || 'http://localhost:8880/v1/audio/speech';
+  });
+  const [kokoroVoice, setKokoroVoice] = useState<string>(() => {
+    return localStorage.getItem('kokoro_voice') || 'af_bella';
+  });
+  const [activeAudio, setActiveAudio] = useState<HTMLAudioElement | null>(null);
+
+  // Persist local Kokoro configurations
+  useEffect(() => {
+    localStorage.setItem('use_local_kokoro', String(useLocalKokoro));
+  }, [useLocalKokoro]);
+
+  useEffect(() => {
+    localStorage.setItem('kokoro_url', kokoroUrl);
+  }, [kokoroUrl]);
+
+  useEffect(() => {
+    localStorage.setItem('kokoro_voice', kokoroVoice);
+  }, [kokoroVoice]);
+
   // Script states
   const [narrationStyle, setNarrationStyle] = useState<NarrationStyle>('dramatic');
   const [emotionLevel, setEmotionLevel] = useState(5);
@@ -72,11 +97,7 @@ export const ScriptWriterPage: React.FC = () => {
     }
   }, []);
 
-  const handlePlayTTS = (text: string) => {
-    if (!text.trim()) {
-      toast.error('No narration text to read.');
-      return;
-    }
+  const runNativeSpeech = (text: string) => {
     if (typeof window === 'undefined' || !window.speechSynthesis) {
       toast.error('Local speech synthesis not supported in this browser.');
       return;
@@ -109,7 +130,78 @@ export const ScriptWriterPage: React.FC = () => {
     setIsPausedTTS(false);
   };
 
+  const handlePlayTTS = async (text: string) => {
+    if (!text.trim()) {
+      toast.error('No narration text to read.');
+      return;
+    }
+
+    if (useLocalKokoro) {
+      setIsPlayingTTS(true);
+      const loadToast = toast.loading('Synthesizing local AI voiceover...');
+      try {
+        const response = await fetch(kokoroUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            model: 'kokoro',
+            input: text,
+            voice: kokoroVoice,
+            response_format: 'mp3',
+            speed: speechRate,
+          }),
+        });
+
+        if (!response.ok) {
+          throw new Error(`Server returned HTTP ${response.status}`);
+        }
+
+        const blob = await response.blob();
+        const audioUrl = URL.createObjectURL(blob);
+        
+        if (activeAudio) {
+          activeAudio.pause();
+        }
+
+        const audio = new Audio(audioUrl);
+        setActiveAudio(audio);
+
+        audio.onended = () => {
+          setIsPlayingTTS(false);
+          setIsPausedTTS(false);
+        };
+        audio.onerror = () => {
+          setIsPlayingTTS(false);
+          setIsPausedTTS(false);
+          toast.error('Local voice synthesis playback error.');
+        };
+
+        toast.dismiss(loadToast);
+        audio.play();
+      } catch (err) {
+        toast.dismiss(loadToast);
+        console.warn('Local Kokoro service not running or blocked by CORS:', err);
+        toast.error('Pinokio Kokoro offline. Falling back to native robot speech...');
+        // Graceful fallback
+        setIsPlayingTTS(false);
+        runNativeSpeech(text);
+      }
+      return;
+    }
+
+    runNativeSpeech(text);
+  };
+
   const handlePauseTTS = () => {
+    if (useLocalKokoro && activeAudio) {
+      activeAudio.pause();
+      setIsPausedTTS(true);
+      setIsPlayingTTS(false);
+      return;
+    }
+
     if (typeof window !== 'undefined' && window.speechSynthesis) {
       window.speechSynthesis.pause();
       setIsPausedTTS(true);
@@ -118,6 +210,15 @@ export const ScriptWriterPage: React.FC = () => {
   };
 
   const handleStopTTS = () => {
+    if (useLocalKokoro && activeAudio) {
+      activeAudio.pause();
+      activeAudio.currentTime = 0;
+      setIsPlayingTTS(false);
+      setIsPausedTTS(false);
+      setIsPlayingFullScript(false);
+      return;
+    }
+
     if (typeof window !== 'undefined' && window.speechSynthesis) {
       window.speechSynthesis.cancel();
       setIsPlayingTTS(false);
@@ -127,14 +228,66 @@ export const ScriptWriterPage: React.FC = () => {
   };
 
   const handlePlayFullScript = async () => {
-    if (typeof window === 'undefined' || !window.speechSynthesis) {
-      toast.error('Local speech synthesis not supported.');
+    if (isPlayingFullScript) {
+      handleStopTTS();
+      setIsPlayingFullScript(false);
       return;
     }
 
-    if (isPlayingFullScript) {
-      window.speechSynthesis.cancel();
+    if (useLocalKokoro) {
+      setIsPlayingFullScript(true);
+      for (let i = 0; i < scenes.length; i++) {
+        const s = scenes[i];
+        const text = s.script?.narration;
+        if (!text) continue;
+
+        setActiveSceneIndex(i);
+        const loadToast = toast.loading(`Synthesizing Scene ${s.sceneNumber} locally...`);
+
+        try {
+          const response = await fetch(kokoroUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              model: 'kokoro',
+              input: text,
+              voice: kokoroVoice,
+              response_format: 'mp3',
+              speed: speechRate,
+            }),
+          });
+          
+          if (!response.ok) throw new Error('API failed');
+
+          const blob = await response.blob();
+          const audioUrl = URL.createObjectURL(blob);
+          const audio = new Audio(audioUrl);
+          setActiveAudio(audio);
+          
+          toast.dismiss(loadToast);
+
+          await new Promise<void>((resolve, reject) => {
+            audio.onended = () => resolve();
+            audio.onerror = () => reject(new Error('Playback failed'));
+            audio.play().catch(reject);
+          });
+        } catch (err) {
+          toast.dismiss(loadToast);
+          toast.error(`Scene ${s.sceneNumber} synthesis failed. Stopping read.`);
+          break;
+        }
+
+        await new Promise((r) => setTimeout(r, 600));
+        // Check if playback was stopped
+        if (!isPlayingFullScript) break;
+      }
       setIsPlayingFullScript(false);
+      return;
+    }
+
+    // Native Speech Table Read
+    if (typeof window === 'undefined' || !window.speechSynthesis) {
+      toast.error('Local speech synthesis not supported.');
       return;
     }
 
@@ -146,7 +299,6 @@ export const ScriptWriterPage: React.FC = () => {
       const text = s.script?.narration;
       if (!text) continue;
 
-      // Navigate UI to highlight active scene
       setActiveSceneIndex(i);
 
       const introUtterance = new SpeechSynthesisUtterance(`Scene ${s.sceneNumber}.`);
@@ -160,14 +312,12 @@ export const ScriptWriterPage: React.FC = () => {
       introUtterance.rate = speechRate;
       textUtterance.rate = speechRate;
 
-      // Speak Scene number
       await new Promise<void>((resolve) => {
         introUtterance.onend = () => resolve();
         introUtterance.onerror = () => resolve();
         window.speechSynthesis.speak(introUtterance);
       });
 
-      // Speak scene narration content
       await new Promise<void>((resolve) => {
         textUtterance.onend = () => resolve();
         textUtterance.onerror = () => resolve();
@@ -527,23 +677,67 @@ export const ScriptWriterPage: React.FC = () => {
         </Card>
 
         {/* Local TTS Voice Playback Engine */}
-        <Card style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-md)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border-subtle)', paddingBottom: 'var(--space-sm)' }}>
+        <Card style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-sm)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border-subtle)', paddingBottom: 'var(--space-xs)' }}>
             <h3 style={{ fontSize: 'var(--text-base)', margin: 0 }}>🔊 Local TTS Reader</h3>
-            <Badge variant="info">Offline Native</Badge>
+            <Badge variant={useLocalKokoro ? 'success' : 'info'}>
+              {useLocalKokoro ? 'Kokoro local API' : 'Browser Native'}
+            </Badge>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-sm)' }}>
-            <Select
-              label="Select Local OS Voice"
-              value={selectedVoiceName}
-              onChange={(e) => setSelectedVoiceName(e.target.value)}
-              options={
-                voices.length > 0
-                  ? voices.map((v) => ({ value: v.name, label: `${v.name} (${v.lang})` }))
-                  : [{ value: '', label: 'No local voices detected' }]
-              }
-            />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-xs)' }}>
+            {/* Kokoro API Toggle Switch */}
+            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: 'var(--text-xs)', padding: '4px 0' }}>
+              <input
+                type="checkbox"
+                checked={useLocalKokoro}
+                onChange={(e) => setUseLocalKokoro(e.target.checked)}
+                style={{ width: '14px', height: '14px', accentColor: 'var(--accent-primary)' }}
+              />
+              <strong>Use Local Kokoro TTS (Pinokio)</strong>
+            </label>
+
+            {useLocalKokoro ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-xs)', backgroundColor: 'var(--bg-primary)', padding: 'var(--space-sm)', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)', margin: 'var(--space-xs) 0' }}>
+                <Input
+                  label="Kokoro API URL"
+                  value={kokoroUrl}
+                  onChange={(e) => setKokoroUrl(e.target.value)}
+                  placeholder="http://localhost:8880/v1/audio/speech"
+                  style={{ marginBottom: 'var(--space-xs)', fontSize: '11px' }}
+                />
+                
+                <Select
+                  label="Kokoro Voice"
+                  value={kokoroVoice}
+                  onChange={(e) => setKokoroVoice(e.target.value)}
+                  options={[
+                    { value: 'af_bella', label: 'af_bella (US Female - Bella)' },
+                    { value: 'af_nicole', label: 'af_nicole (US Female - Nicole)' },
+                    { value: 'af_sarah', label: 'af_sarah (US Female - Sarah)' },
+                    { value: 'af_sky', label: 'af_sky (US Female - Sky)' },
+                    { value: 'am_adam', label: 'am_adam (US Male - Adam)' },
+                    { value: 'am_michael', label: 'am_michael (US Male - Michael)' },
+                    { value: 'bf_emma', label: 'bf_emma (UK Female - Emma)' },
+                    { value: 'bf_isabella', label: 'bf_isabella (UK Female - Isabella)' },
+                    { value: 'bm_george', label: 'bm_george (UK Male - George)' },
+                    { value: 'bm_lewis', label: 'bm_lewis (UK Male - Lewis)' },
+                  ]}
+                  style={{ fontSize: '11px' }}
+                />
+              </div>
+            ) : (
+              <Select
+                label="Select Local OS Voice"
+                value={selectedVoiceName}
+                onChange={(e) => setSelectedVoiceName(e.target.value)}
+                options={
+                  voices.length > 0
+                    ? voices.map((v) => ({ value: v.name, label: `${v.name} (${v.lang})` }))
+                    : [{ value: '', label: 'No local voices detected' }]
+                }
+              />
+            )}
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-xs)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'var(--text-xs)' }}>
