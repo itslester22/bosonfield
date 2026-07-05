@@ -46,6 +46,9 @@ export const ScriptWriterPage: React.FC = () => {
   const [kokoroVoice, setKokoroVoice] = useState<string>(() => {
     return localStorage.getItem('kokoro_voice') || 'af_bella';
   });
+  const [kokoroFormat, setKokoroFormat] = useState<'WAV' | 'MP3'>(() => {
+    return (localStorage.getItem('kokoro_format') as 'WAV' | 'MP3') || 'WAV';
+  });
   const [activeAudio, setActiveAudio] = useState<HTMLAudioElement | null>(null);
 
   // Persist local Kokoro configurations
@@ -60,6 +63,10 @@ export const ScriptWriterPage: React.FC = () => {
   useEffect(() => {
     localStorage.setItem('kokoro_voice', kokoroVoice);
   }, [kokoroVoice]);
+
+  useEffect(() => {
+    localStorage.setItem('kokoro_format', kokoroFormat);
+  }, [kokoroFormat]);
 
   // Script states
   const [narrationStyle, setNarrationStyle] = useState<NarrationStyle>('dramatic');
@@ -180,7 +187,7 @@ export const ScriptWriterPage: React.FC = () => {
     return '🇺🇸 🚺 Heart ❤️';
   };
 
-  const fetchGradioAudio = async (gradioBase: string, text: string, mappedVoice: string, rate: number): Promise<string> => {
+  const fetchGradioAudio = async (gradioBase: string, text: string, mappedVoice: string, rate: number, format: 'WAV' | 'MP3'): Promise<string> => {
     const sessionHash = Math.random().toString(36).substring(2, 13);
     
     // 1. Try Gradio 5 route first
@@ -192,7 +199,7 @@ export const ScriptWriterPage: React.FC = () => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        data: [text, mappedVoice, rate, 'WAV'],
+        data: [text, mappedVoice, rate, format],
         event_data: null,
         fn_index: 0,
         trigger_id: 9,
@@ -210,7 +217,7 @@ export const ScriptWriterPage: React.FC = () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          data: [text, mappedVoice, rate, 'WAV'],
+          data: [text, mappedVoice, rate, format],
           event_data: null,
           fn_index: 0,
           trigger_id: 9,
@@ -226,7 +233,7 @@ export const ScriptWriterPage: React.FC = () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          data: [text, mappedVoice, rate, 'WAV'],
+          data: [text, mappedVoice, rate, format],
           api_name: '/generate_first'
         })
       });
@@ -309,7 +316,7 @@ export const ScriptWriterPage: React.FC = () => {
         if (isGradio) {
           const gradioBase = kokoroUrl.split('/api/')[0].replace(/\/+$/, '');
           const mappedVoice = mapToGradioVoice(kokoroVoice);
-          audioUrl = await fetchGradioAudio(gradioBase, text, mappedVoice, speechRate);
+          audioUrl = await fetchGradioAudio(gradioBase, text, mappedVoice, speechRate, kokoroFormat);
         } else {
           const response = await fetch(kokoroUrl, {
             method: 'POST',
@@ -320,7 +327,7 @@ export const ScriptWriterPage: React.FC = () => {
               model: 'kokoro',
               input: text,
               voice: kokoroVoice,
-              response_format: 'mp3',
+              response_format: kokoroFormat.toLowerCase(),
               speed: speechRate,
             }),
           });
@@ -390,7 +397,7 @@ export const ScriptWriterPage: React.FC = () => {
         if (isGradio) {
           const gradioBase = kokoroUrl.split('/api/')[0].replace(/\/+$/, '');
           const mappedVoice = mapToGradioVoice(kokoroVoice);
-          audioUrl = await fetchGradioAudio(gradioBase, text, mappedVoice, speechRate);
+          audioUrl = await fetchGradioAudio(gradioBase, text, mappedVoice, speechRate, kokoroFormat);
         } else {
           const response = await fetch(kokoroUrl, {
             method: 'POST',
@@ -399,7 +406,7 @@ export const ScriptWriterPage: React.FC = () => {
               model: 'kokoro',
               input: text,
               voice: kokoroVoice,
-              response_format: 'mp3',
+              response_format: kokoroFormat.toLowerCase(),
               speed: speechRate,
             }),
           });
@@ -419,8 +426,7 @@ export const ScriptWriterPage: React.FC = () => {
       a.href = url;
       
       const safeProjectName = activeProject?.name.toLowerCase().replace(/[^a-z0-9]/g, '_') || 'project';
-      const isWavFormat = audioUrl.includes('.wav') || kokoroUrl.includes('7860');
-      const format = isWavFormat ? 'wav' : 'mp3';
+      const format = kokoroFormat.toLowerCase();
       
       a.download = `${safeProjectName}_scene-${s.sceneNumber}_${kokoroVoice}.${format}`;
       document.body.appendChild(a);
@@ -493,7 +499,7 @@ export const ScriptWriterPage: React.FC = () => {
           if (isGradio) {
             const gradioBase = kokoroUrl.split('/api/')[0].replace(/\/+$/, '');
             const mappedVoice = mapToGradioVoice(kokoroVoice);
-            audioUrl = await fetchGradioAudio(gradioBase, text, mappedVoice, speechRate);
+            audioUrl = await fetchGradioAudio(gradioBase, text, mappedVoice, speechRate, kokoroFormat);
           } else {
             const response = await fetch(kokoroUrl, {
               method: 'POST',
@@ -502,7 +508,7 @@ export const ScriptWriterPage: React.FC = () => {
                 model: 'kokoro',
                 input: text,
                 voice: kokoroVoice,
-                response_format: 'mp3',
+                response_format: kokoroFormat.toLowerCase(),
                 speed: speechRate,
               }),
             });
@@ -978,6 +984,17 @@ export const ScriptWriterPage: React.FC = () => {
                     { value: 'bm_lewis', label: 'bm_lewis (UK Male - Lewis)' },
                   ]}
                   style={{ fontSize: '11px' }}
+                />
+
+                <Select
+                  label="Audio Format"
+                  value={kokoroFormat}
+                  onChange={(e) => setKokoroFormat(e.target.value as 'WAV' | 'MP3')}
+                  options={[
+                    { value: 'WAV', label: 'WAV (Lossless / High Quality)' },
+                    { value: 'MP3', label: 'MP3 (Compressed / Smaller)' },
+                  ]}
+                  style={{ fontSize: '11px', marginTop: 'var(--space-xs)' }}
                 />
               </div>
             ) : (
