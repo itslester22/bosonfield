@@ -21,6 +21,7 @@ export interface ChatMessage {
 }
 
 // Utility to extract JSON from AI response (dealing with potential markdown wrapping)
+// Also handles truncated JSON by attempting partial recovery.
 function extractJSON(text: string): any {
   let cleaned = text.trim();
   
@@ -33,18 +34,58 @@ function extractJSON(text: string): any {
     }
   }
   
-  // If there are leading/trailing characters around {}, try to locate the main JSON block
+  // Locate the outermost JSON object/array
   const startBrace = cleaned.indexOf('{');
-  const endBrace = cleaned.lastIndexOf('}');
-  if (startBrace !== -1 && endBrace !== -1 && endBrace > startBrace) {
-    cleaned = cleaned.substring(startBrace, endBrace + 1);
+  const startBracket = cleaned.indexOf('[');
+  const start = startBrace !== -1 && (startBracket === -1 || startBrace < startBracket)
+    ? startBrace
+    : startBracket;
+
+  if (start !== -1) {
+    // Try largest possible slice first, then progressively shrink if JSON is truncated
+    const endBrace = cleaned.lastIndexOf('}');
+    const endBracket = cleaned.lastIndexOf(']');
+    const end = Math.max(endBrace, endBracket);
+    if (end > start) {
+      cleaned = cleaned.substring(start, end + 1);
+    }
   }
   
+  // First attempt — clean slice
   try {
     return JSON.parse(cleaned);
-  } catch (err) {
-    console.error('Failed to parse JSON from AI response:', cleaned, err);
-    throw new Error('AI response was not in a valid JSON format');
+  } catch {
+    // Second attempt — truncated JSON recovery:
+    // Walk backwards from end, trying to close any unclosed brackets/braces
+    const openers: string[] = [];
+    let inString = false;
+    let escape = false;
+    for (const ch of cleaned) {
+      if (escape) { escape = false; continue; }
+      if (ch === '\\' && inString) { escape = true; continue; }
+      if (ch === '"') { inString = !inString; continue; }
+      if (inString) continue;
+      if (ch === '{' || ch === '[') openers.push(ch);
+      else if (ch === '}' || ch === ']') openers.pop();
+    }
+    // Close any still-open brackets
+    let repaired = cleaned;
+    // Trim trailing incomplete string
+    const lastQuote = repaired.lastIndexOf('"');
+    const lastComma = repaired.lastIndexOf(',');
+    if (lastComma > lastQuote) repaired = repaired.slice(0, lastComma);
+    for (let i = openers.length - 1; i >= 0; i--) {
+      repaired += openers[i] === '{' ? '}' : ']';
+    }
+    try {
+      return JSON.parse(repaired);
+    } catch (err) {
+      console.error('Failed to parse JSON from AI response:', cleaned, err);
+      throw new Error(
+        'AI response was not in a valid JSON format. ' +
+        'The response may have been cut short — try increasing Max Response Tokens in Settings.'
+      );
+    }
   }
 }
 
@@ -83,14 +124,14 @@ export class AIClient {
     return headers;
   }
 
-  async chat(messages: ChatMessage[], temperature?: number): Promise<string> {
+  async chat(messages: ChatMessage[], temperature?: number, maxTokensOverride?: number): Promise<string> {
     const provider = this.getProvider();
     
     const body = {
       model: provider.model,
       messages,
       temperature: temperature ?? provider.temperature,
-      max_tokens: provider.maxTokens,
+      max_tokens: maxTokensOverride ?? provider.maxTokens,
       stream: false,
     };
 
@@ -109,34 +150,52 @@ export class AIClient {
     // Read raw text — some providers (9Router, etc.) always stream even when stream:false
     const rawText = await response.text();
 
-    // Try plain JSON first
+    // ── Strategy 1: Try plain JSON object ──────────────────────────────────────
+    let parsedJson: any = null;
+    let jsonParseError = false;
     try {
-      const resJson = JSON.parse(rawText);
-      const content = resJson.choices?.[0]?.message?.content;
-      if (!content) throw new Error('Empty choices in JSON response');
-      return content;
+      parsedJson = JSON.parse(rawText);
     } catch {
-      // Fall back to SSE stream parsing (data: {...}\n)
-      let fullText = '';
-      const lines = rawText.split('\n');
-      for (const line of lines) {
-        const trimmed = line.trim();
-        if (!trimmed || trimmed === 'data: [DONE]') continue;
-        if (trimmed.startsWith('data: ')) {
-          try {
-            const parsed = JSON.parse(trimmed.substring(6));
-            const chunk = parsed.choices?.[0]?.delta?.content
-              || parsed.choices?.[0]?.message?.content
-              || '';
-            fullText += chunk;
-          } catch {
-            // skip unparseable chunk
-          }
+      jsonParseError = true;
+    }
+
+    if (!jsonParseError && parsedJson !== null) {
+      // Valid JSON — extract content from OpenAI-compatible structure
+      const content: string =
+        parsedJson.choices?.[0]?.message?.content ??
+        parsedJson.choices?.[0]?.text ??
+        '';
+      if (content) return content;
+      // JSON was valid but content was empty — surface a clear error
+      const finishReason = parsedJson.choices?.[0]?.finish_reason ?? 'unknown';
+      throw new Error(
+        `AI returned an empty response (finish_reason: "${finishReason}"). ` +
+        `Try increasing Max Response Tokens in Settings or simplifying the prompt.`
+      );
+    }
+
+    // ── Strategy 2: SSE stream lines (data: {...}) ────────────────────────────
+    let fullText = '';
+    const lines = rawText.split('\n');
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed === 'data: [DONE]') continue;
+      if (trimmed.startsWith('data: ')) {
+        try {
+          const parsed = JSON.parse(trimmed.substring(6));
+          const chunk =
+            parsed.choices?.[0]?.delta?.content ||
+            parsed.choices?.[0]?.message?.content ||
+            '';
+          fullText += chunk;
+        } catch {
+          // skip unparseable SSE chunk
         }
       }
-      if (fullText) return fullText;
-      throw new Error(`Unexpected response format from AI API: ${rawText.slice(0, 200)}`);
     }
+    if (fullText) return fullText;
+
+    throw new Error(`Unexpected response format from AI API: ${rawText.slice(0, 200)}`);
   }
 
   async chatStream(
@@ -232,10 +291,14 @@ ${input.trendKeywords ? `- Trend Keywords/Hashtags: ${input.trendKeywords}` : ''
 Provide 3 diverse ideas following the specified format.
 `;
 
-    const responseText = await this.chat([
-      { role: 'system', content: IDEA_GENERATOR_SYSTEM },
-      { role: 'user', content: promptMessage }
-    ]);
+    const responseText = await this.chat(
+      [
+        { role: 'system', content: IDEA_GENERATOR_SYSTEM },
+        { role: 'user', content: promptMessage },
+      ],
+      undefined,
+      16384
+    );
 
     const result = extractJSON(responseText);
     return result.ideas || [];
@@ -256,10 +319,14 @@ ${characterSnippet ? `Incorporate this character into the scenes: ${characterSni
 Return exactly 6 scenes matching the Hook -> Setup -> Rising Action -> Climax -> Resolution -> Ending arc.
 `;
 
-    const responseText = await this.chat([
-      { role: 'system', content: SCENE_BREAKER_SYSTEM },
-      { role: 'user', content: promptMessage }
-    ]);
+    const responseText = await this.chat(
+      [
+        { role: 'system', content: SCENE_BREAKER_SYSTEM },
+        { role: 'user', content: promptMessage },
+      ],
+      undefined,
+      16384
+    );
 
     const result = extractJSON(responseText);
     return result.scenes || [];
