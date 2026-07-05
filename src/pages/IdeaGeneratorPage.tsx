@@ -43,6 +43,12 @@ export const IdeaGeneratorPage: React.FC = () => {
   const [refineQuery, setRefineQuery] = useState('');
   const [isRefining, setIsRefining] = useState(false);
 
+  // Script Decompiler state
+  const [activeTab, setActiveTab] = useState<'generator' | 'decompiler'>('generator');
+  const [decompileScriptText, setDecompileScriptText] = useState('');
+  const [decompileMode, setDecompileMode] = useState<'decompile_idea' | 'decompile_modify' | 'decompile_storyboard'>('decompile_idea');
+  const [decompileModifyText, setDecompileModifyText] = useState('');
+
   useEffect(() => {
     loadProjects();
     loadCharacters();
@@ -240,6 +246,122 @@ Output the modified concept in the exact same JSON format:
     }
   };
 
+  const handleDecompileScript = async () => {
+    if (!decompileScriptText.trim()) {
+      toast.error('Please paste a script first.');
+      return;
+    }
+
+    setIsGenerating(true);
+    setGeneratedIdeas([]);
+    setSelectedIdeaIdx(null);
+
+    const character = characters.find((c) => c.id === selectedCharId);
+    const charSnippet = character ? `${character.name} (@${character.alias}): ${character.promptSnippet}` : '';
+
+    try {
+      if (decompileMode === 'decompile_storyboard') {
+        // Direct script compression to storyboard
+        let targetProject = activeProject;
+        if (!targetProject) {
+          // Initialize a draft project
+          const draftId = `proj_${Date.now()}`;
+          toast.loading('Initializing new draft project from script...');
+          const newProjId = await useProjectStore.getState().addProject({
+            name: `Decompiled Script: Storyboard`,
+            description: decompileScriptText.slice(0, 160) + '...',
+            category: selectedCategory,
+            theme: selectedTheme,
+            tone: { serious: toneSerious, dark: toneDark },
+            platform: selectedPlatform as any,
+            characterIds: selectedCharId !== 'none' ? [selectedCharId] : [],
+            tags: ['draft'],
+          });
+          toast.dismiss();
+          targetProject = await useProjectStore.getState().loadProjectById(newProjId);
+        }
+
+        if (!targetProject) {
+          toast.error('Failed to assign storyboard. No project is open.');
+          return;
+        }
+
+        toast.loading('Compiling script directly into 6 visual scenes...');
+        const generatedScenes = await aiClient.decompileScriptToStoryboard({
+          scriptText: decompileScriptText,
+          characterSnippet: charSnippet
+        });
+
+        // Seed default attributes
+        const finalScenes: Scene[] = targetProject.scenes.map((s, idx) => {
+          const incoming = generatedScenes.find((gs) => gs.sceneNumber === idx + 1) || {};
+          return {
+            ...s,
+            title: incoming.title || s.title,
+            description: incoming.description || '',
+            setting: incoming.setting || '',
+            action: incoming.action || '',
+            mood: incoming.mood || '',
+            camera: {
+              ...s.camera,
+              ...(incoming.camera || {}),
+            },
+            lighting: {
+              ...s.lighting,
+              ...(incoming.lighting || {}),
+            },
+          };
+        });
+
+        const idea: Idea = {
+          title: targetProject.name,
+          concept: decompileScriptText.slice(0, 300) + '...',
+          hookLine: 'Script decompiled directly.',
+          hookScore: 10,
+          targetEmotion: 'Decompiled',
+          scenes_preview: finalScenes.map((s) => s.title),
+        };
+
+        await updateProject(targetProject.id, {
+          idea,
+          scenes: finalScenes,
+          description: decompileScriptText,
+        });
+
+        toast.dismiss();
+        toast.success('Storyboard mapped directly from script!');
+
+        // Redirect
+        setActiveProjectId(targetProject.id);
+        setActiveProject(targetProject);
+        setActivePage('storyboard');
+        navigate(`/project/${targetProject.id}/storyboard`);
+      } else {
+        // Decompile to Visual Idea or Decompile & Modify
+        const modifyInstruction = decompileMode === 'decompile_modify' ? decompileModifyText : undefined;
+        toast.loading('Analyzing and decompiling script into creative concepts...');
+        const ideas = await aiClient.decompileScriptToIdea({
+          scriptText: decompileScriptText,
+          modifyInstruction
+        });
+        toast.dismiss();
+
+        if (ideas.length === 0) {
+          toast.error('AI returned zero decompiled ideas. Try again.');
+        } else {
+          setGeneratedIdeas(ideas);
+          toast.success('Script decompiled successfully!');
+        }
+      }
+    } catch (err: any) {
+      toast.dismiss();
+      console.error(err);
+      toast.error(`Decompile failed: ${err.message || 'Error occurred.'}`);
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
   return (
     <div className="animate-fade-in flex flex-col gap-lg w-full" style={{ paddingBottom: 'var(--space-2xl)' }}>
       <div style={{ borderBottom: '1px solid var(--border-subtle)', paddingBottom: 'var(--space-md)' }}>
@@ -252,99 +374,189 @@ Output the modified concept in the exact same JSON format:
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 'var(--space-xl)', alignItems: 'flex-start' }}>
         {/* Param Inputs Sidebar */}
         <Card style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-sm)' }}>
-          <h3 style={{ fontSize: 'var(--text-base)', borderBottom: '1px solid var(--border-subtle)', paddingBottom: 'var(--space-sm)', marginBottom: 'var(--space-xs)' }}>
-            Story Settings
-          </h3>
-          
-          <Select
-            label="Video Category"
-            value={selectedCategory}
-            onChange={(e) => setSelectedCategory(e.target.value)}
-            options={categories.map((c) => ({ value: c.id, label: `${c.icon} ${c.label}` }))}
-          />
-
-          <Select
-            label="Thematic Narrative"
-            value={selectedTheme}
-            onChange={(e) => setSelectedTheme(e.target.value)}
-            options={themes.map((t) => ({ value: t.id, label: t.label }))}
-          />
-
-          <Select
-            label="Target Platform"
-            value={selectedPlatform}
-            onChange={(e) => setSelectedPlatform(e.target.value)}
-            options={[
-              { value: 'tiktok', label: 'TikTok Video (Vertical 9:16)' },
-              { value: 'youtube_shorts', label: 'YouTube Shorts (Vertical 9:16)' },
-              { value: 'instagram_reels', label: 'Instagram Reels (Vertical 9:16)' },
-              { value: 'youtube', label: 'YouTube Standard (Horizontal 16:9)' },
-            ]}
-          />
-
-          <Input
-            label="Target Audience"
-            placeholder="e.g. Gen Z, Tech Professionals, Kids"
-            value={selectedAudience}
-            onChange={(e) => setSelectedAudience(e.target.value)}
-          />
-
-          <Select
-            label="Character Cast (Optional)"
-            value={selectedCharId}
-            onChange={(e) => setSelectedCharId(e.target.value)}
-            options={[
-              { value: 'none', label: 'No character assigned' },
-              ...characters.map((c) => ({ value: c.id, label: `${c.name} (@${c.alias})` })),
-            ]}
-          />
-
-          <Input
-            label="Trend / Hashtags (Optional)"
-            placeholder="e.g. skeleton warrior dance, cyberpunk aesthetic"
-            value={trendKeywords}
-            onChange={(e) => setTrendKeywords(e.target.value)}
-          />
-
-          {/* Tone Sliders */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-xs)', margin: 'var(--space-xs) 0' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'var(--text-xs)' }}>
-              <span style={{ color: 'var(--text-secondary)' }}>Serious Tone</span>
-              <strong>{toneSerious}%</strong>
-            </div>
-            <input
-              type="range"
-              min="0"
-              max="100"
-              value={toneSerious}
-              onChange={(e) => setToneSerious(parseInt(e.target.value))}
-              style={{ accentColor: 'var(--accent-primary)', width: '100%' }}
-            />
-
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'var(--text-xs)', marginTop: 'var(--space-xs)' }}>
-              <span style={{ color: 'var(--text-secondary)' }}>Dark Atmosphere</span>
-              <strong>{toneDark}%</strong>
-            </div>
-            <input
-              type="range"
-              min="0"
-              max="100"
-              value={toneDark}
-              onChange={(e) => setToneDark(parseInt(e.target.value))}
-              style={{ accentColor: 'var(--accent-primary)', width: '100%' }}
-            />
+          {/* Tab Selector */}
+          <div style={{ display: 'flex', borderBottom: '1px solid var(--border-subtle)', marginBottom: 'var(--space-xs)' }}>
+            <button
+              onClick={() => setActiveTab('generator')}
+              style={{
+                flex: 1,
+                padding: '10px 0',
+                fontSize: 'var(--text-sm)',
+                fontWeight: activeTab === 'generator' ? 600 : 500,
+                color: activeTab === 'generator' ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                borderBottom: activeTab === 'generator' ? '2px solid var(--accent-primary)' : '2px solid transparent',
+                background: 'none',
+                cursor: 'pointer',
+                textAlign: 'center',
+                transition: 'all 0.15s'
+              }}
+            >
+              Creative Director
+            </button>
+            <button
+              onClick={() => setActiveTab('decompiler')}
+              style={{
+                flex: 1,
+                padding: '10px 0',
+                fontSize: 'var(--text-sm)',
+                fontWeight: activeTab === 'decompiler' ? 600 : 500,
+                color: activeTab === 'decompiler' ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                borderBottom: activeTab === 'decompiler' ? '2px solid var(--accent-primary)' : '2px solid transparent',
+                background: 'none',
+                cursor: 'pointer',
+                textAlign: 'center',
+                transition: 'all 0.15s'
+              }}
+            >
+              Script Decompiler
+            </button>
           </div>
 
-          <Button
-            variant="primary"
-            onClick={handleGenerateIdeas}
-            disabled={isGenerating}
-            fullWidth
-            style={{ marginTop: 'var(--space-sm)' }}
-          >
-            {isGenerating ? <RefreshCw className="animate-spin" size={16} /> : <Sparkles size={16} />}
-            <span style={{ marginLeft: '6px' }}>Generate Ideas</span>
-          </Button>
+          {activeTab === 'generator' ? (
+            <>
+              <Select
+                label="Video Category"
+                value={selectedCategory}
+                onChange={(e) => setSelectedCategory(e.target.value)}
+                options={categories.map((c) => ({ value: c.id, label: `${c.icon} ${c.label}` }))}
+              />
+
+              <Select
+                label="Thematic Narrative"
+                value={selectedTheme}
+                onChange={(e) => setSelectedTheme(e.target.value)}
+                options={themes.map((t) => ({ value: t.id, label: t.label }))}
+              />
+
+              <Select
+                label="Target Platform"
+                value={selectedPlatform}
+                onChange={(e) => setSelectedPlatform(e.target.value)}
+                options={[
+                  { value: 'tiktok', label: 'TikTok Video (Vertical 9:16)' },
+                  { value: 'youtube_shorts', label: 'YouTube Shorts (Vertical 9:16)' },
+                  { value: 'instagram_reels', label: 'Instagram Reels (Vertical 9:16)' },
+                  { value: 'youtube', label: 'YouTube Standard (Horizontal 16:9)' },
+                ]}
+              />
+
+              <Input
+                label="Target Audience"
+                placeholder="e.g. Gen Z, Tech Professionals, Kids"
+                value={selectedAudience}
+                onChange={(e) => setSelectedAudience(e.target.value)}
+              />
+
+              <Select
+                label="Character Cast (Optional)"
+                value={selectedCharId}
+                onChange={(e) => setSelectedCharId(e.target.value)}
+                options={[
+                  { value: 'none', label: 'No character assigned' },
+                  ...characters.map((c) => ({ value: c.id, label: `${c.name} (@${c.alias})` })),
+                ]}
+              />
+
+              <Input
+                label="Trend / Hashtags (Optional)"
+                placeholder="e.g. skeleton warrior dance, cyberpunk aesthetic"
+                value={trendKeywords}
+                onChange={(e) => setTrendKeywords(e.target.value)}
+              />
+
+              {/* Tone Sliders */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-xs)', margin: 'var(--space-xs) 0' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'var(--text-xs)' }}>
+                  <span style={{ color: 'var(--text-secondary)' }}>Serious Tone</span>
+                  <strong>{toneSerious}%</strong>
+                </div>
+                <input
+                  type="range"
+                  min="0"
+                  max="100"
+                  value={toneSerious}
+                  onChange={(e) => setToneSerious(parseInt(e.target.value))}
+                  style={{ accentColor: 'var(--accent-primary)', width: '100%' }}
+                />
+
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'var(--text-xs)', marginTop: 'var(--space-xs)' }}>
+                  <span style={{ color: 'var(--text-secondary)' }}>Dark Atmosphere</span>
+                  <strong>{toneDark}%</strong>
+                </div>
+                <input
+                  type="range"
+                  min="0"
+                  max="100"
+                  value={toneDark}
+                  onChange={(e) => setToneDark(parseInt(e.target.value))}
+                  style={{ accentColor: 'var(--accent-primary)', width: '100%' }}
+                />
+              </div>
+
+              <Button
+                variant="primary"
+                onClick={handleGenerateIdeas}
+                disabled={isGenerating}
+                fullWidth
+                style={{ marginTop: 'var(--space-sm)' }}
+              >
+                {isGenerating ? <RefreshCw className="animate-spin" size={16} /> : <Sparkles size={16} />}
+                <span style={{ marginLeft: '6px' }}>Generate Ideas</span>
+              </Button>
+            </>
+          ) : (
+            <>
+              <TextArea
+                label="Pasted Script Transcript"
+                placeholder="Paste your existing script or narration transcript here..."
+                value={decompileScriptText}
+                onChange={(e) => setDecompileScriptText(e.target.value)}
+                rows={6}
+              />
+
+              <Select
+                label="Decompilation Mode"
+                value={decompileMode}
+                onChange={(e: any) => setDecompileMode(e.target.value)}
+                options={[
+                  { value: 'decompile_idea', label: 'Decompile to Visual Concept' },
+                  { value: 'decompile_modify', label: 'Decompile & Re-style' },
+                  { value: 'decompile_storyboard', label: 'Direct to Storyboard (6 Scenes)' },
+                ]}
+              />
+
+              {decompileMode === 'decompile_modify' && (
+                <TextArea
+                  label="Modification Instructions"
+                  placeholder="e.g. make it end with a twist, add more dark humor..."
+                  value={decompileModifyText}
+                  onChange={(e) => setDecompileModifyText(e.target.value)}
+                  rows={2}
+                />
+              )}
+
+              <Select
+                label="Character Cast (Optional)"
+                value={selectedCharId}
+                onChange={(e) => setSelectedCharId(e.target.value)}
+                options={[
+                  { value: 'none', label: 'No character assigned' },
+                  ...characters.map((c) => ({ value: c.id, label: `${c.name} (@${c.alias})` })),
+                ]}
+              />
+
+              <Button
+                variant="primary"
+                onClick={handleDecompileScript}
+                disabled={isGenerating || !decompileScriptText.trim()}
+                fullWidth
+                style={{ marginTop: 'var(--space-sm)' }}
+              >
+                {isGenerating ? <RefreshCw className="animate-spin" size={16} /> : <Sparkles size={16} />}
+                <span style={{ marginLeft: '6px' }}>Decompile Script</span>
+              </Button>
+            </>
+          )}
         </Card>
 
         {/* Results Panel */}

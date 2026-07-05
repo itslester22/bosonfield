@@ -481,6 +481,118 @@ Ensure narration is strictly 25 words or less!
 
     return extractJSON(responseText);
   }
+
+  // Decompile an existing script to a visual concept/idea
+  async decompileScriptToIdea(params: {
+    scriptText: string;
+    modifyInstruction?: string;
+  }): Promise<Idea[]> {
+    const promptMessage = `
+Analyze the following video script:
+---
+${params.scriptText}
+---
+
+${params.modifyInstruction ? `The user wants to modify or style the idea with these instructions: "${params.modifyInstruction}"` : ''}
+
+Decompile this script into a structured visual concept. Create a catchy title, summarize the core concept, extract the opening hook line, rate the hook strength (1-10), define the target emotion, and provide a 6-scene sequential preview summarizing how this script flows visually.
+
+Always output your response in this exact JSON format (do not include markdown wrapping or extra text, just raw JSON):
+{
+  "ideas": [
+    {
+      "title": "Catchy Title",
+      "concept": "Decompiled core concept description",
+      "hookLine": "Opening hook line",
+      "hookScore": 8,
+      "targetEmotion": "Target emotion",
+      "scenes_preview": [
+        "Scene 1 preview",
+        "Scene 2 preview",
+        "Scene 3 preview",
+        "Scene 4 preview",
+        "Scene 5 preview",
+        "Scene 6 preview"
+      ]
+    }
+  ]
+}
+`;
+
+    const responseText = await this.chat(
+      [
+        { role: 'system', content: 'You are a senior creative director and script analyst. Your job is to extract high-retention visual concept ideas from scripts.' },
+        { role: 'user', content: promptMessage }
+      ],
+      undefined,
+      16384
+    );
+
+    const result = extractJSON(responseText);
+    return result.ideas || [];
+  }
+
+  // Decompile and compress/map a script directly into a 6-scene storyboard
+  async decompileScriptToStoryboard(params: {
+    scriptText: string;
+    characterSnippet?: string;
+  }): Promise<Partial<Scene>[]> {
+    const promptMessage = `
+Analyze the following video script:
+---
+${params.scriptText}
+---
+
+${params.characterSnippet ? `Incorporate this character reference: ${params.characterSnippet}` : ''}
+
+Decompile and compress or map this script directly into exactly 6 cinematic storyboard scenes.
+Each scene must map directly to a specific beat of the classic story arc:
+1. Hook (Scene 1)
+2. Setup (Scene 2)
+3. Rising Action (Scene 3)
+4. Climax (Scene 4)
+5. Resolution (Scene 5)
+6. Ending / Call to Action (Scene 6)
+
+Always output your response in this exact JSON format (do not include markdown wrapping or extra text, just raw JSON):
+{
+  "scenes": [
+    {
+      "sceneNumber": 1,
+      "title": "Scene Title",
+      "storyBeat": "hook", // 'hook', 'setup', 'rising_action', 'climax', 'resolution', 'ending'
+      "description": "Short overall description of what happens in this part of the script",
+      "setting": "Specific environment, background, location details derived from the script",
+      "action": "Detailed action character performs or event that transpires in this scene",
+      "mood": "Atmospheric mood keywords",
+      "camera": {
+        "shotType": "CU", // ECU, CU, MCU, MS, MLS, LS, ELS, OTS, POV, aerial, low_angle, high_angle, dutch
+        "angle": "eye_level", // eye_level, low, high, birds_eye, worms_eye, dutch, overhead, ground_level
+        "movement": "static", // static, pan_left, pan_right, tilt_up, etc.
+        "movementSpeed": "medium"
+      },
+      "lighting": {
+        "setup": "natural", // natural, golden_hour, blue_hour, neon, etc.
+        "temperature": 5000,
+        "mood": "atmospheric mood keywords"
+      }
+    }
+  ]
+}
+`;
+
+    const responseText = await this.chat(
+      [
+        { role: 'system', content: 'You are a cinematic director and script analyst. Your job is to partition and map script transcripts directly into 6 logical visual storyboard scenes.' },
+        { role: 'user', content: promptMessage }
+      ],
+      undefined,
+      16384
+    );
+
+    const result = extractJSON(responseText);
+    return result.scenes || [];
+  }
 }
 
 export const aiClient = new AIClient();
