@@ -138,6 +138,40 @@ export const CharacterStudioPage: React.FC = () => {
     });
   };
 
+  const [isAnalyzingImage, setIsAnalyzingImage] = useState(false);
+
+  const handleAIImageAnalysis = async () => {
+    if (referenceImages.length === 0) {
+      toast.error('Please upload at least one character reference image first.');
+      return;
+    }
+
+    setIsAnalyzingImage(true);
+    toast.loading('Analyzing character reference image details...');
+
+    try {
+      const structured = await aiClient.analyzeCharacterImage(referenceImages[0]);
+      setName(structured.name || '');
+      setAlias(structured.alias || '');
+      setBody(structured.appearance?.body || '');
+      setFace(structured.appearance?.face || '');
+      setClothing(structured.appearance?.clothing || '');
+      setAccessories(structured.appearance?.accessories || '');
+      setColors(structured.appearance?.colors?.join(', ') || '');
+      setDistinguishingFeatures(structured.appearance?.distinguishingFeatures || '');
+      setPersonality(structured.personality || '');
+      
+      toast.dismiss();
+      toast.success('Reference image analyzed! Form populated successfully.');
+    } catch (err: any) {
+      toast.dismiss();
+      console.error(err);
+      toast.error(`Image analysis failed: ${err.message || 'Unknown error'}`);
+    } finally {
+      setIsAnalyzingImage(false);
+    }
+  };
+
   const handleAIParsing = async () => {
     const rawClean = aiRawInput.trim();
     if (!rawClean) {
@@ -448,37 +482,50 @@ export const CharacterStudioPage: React.FC = () => {
 
               {/* Uploaded Images Preview */}
               {referenceImages.length > 0 && (
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-xs)' }}>
-                  {referenceImages.map((img, idx) => (
-                    <div key={idx} style={{ position: 'relative' }}>
-                      <img
-                        src={img}
-                        alt="preview"
-                        style={{ width: '48px', height: '48px', objectFit: 'cover', borderRadius: 'var(--radius-sm)' }}
-                      />
-                      <button
-                        onClick={() => setReferenceImages((prev) => prev.filter((_, i) => i !== idx))}
-                        style={{
-                          position: 'absolute',
-                          top: '-4px',
-                          right: '-4px',
-                          backgroundColor: 'var(--accent-danger)',
-                          color: 'white',
-                          borderRadius: '50%',
-                          width: '14px',
-                          height: '14px',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          fontSize: '8px',
-                          border: 'none',
-                          cursor: 'pointer',
-                        }}
-                      >
-                        ×
-                      </button>
-                    </div>
-                  ))}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-sm)' }}>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-xs)' }}>
+                    {referenceImages.map((img, idx) => (
+                      <div key={idx} style={{ position: 'relative' }}>
+                        <img
+                          src={img}
+                          alt="preview"
+                          style={{ width: '48px', height: '48px', objectFit: 'cover', borderRadius: 'var(--radius-sm)' }}
+                        />
+                        <button
+                          onClick={() => setReferenceImages((prev) => prev.filter((_, i) => i !== idx))}
+                          style={{
+                            position: 'absolute',
+                            top: '-4px',
+                            right: '-4px',
+                            backgroundColor: 'var(--accent-danger)',
+                            color: 'white',
+                            borderRadius: '50%',
+                            width: '14px',
+                            height: '14px',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            fontSize: '8px',
+                            border: 'none',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          ×
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+
+                  <Button
+                    variant="secondary"
+                    onClick={handleAIImageAnalysis}
+                    disabled={isAnalyzingImage}
+                    size="sm"
+                    fullWidth
+                  >
+                    {isAnalyzingImage ? <LoadingSpinner size="sm" /> : <Sparkles size={12} style={{ marginRight: '4px' }} />}
+                    Analyze Image with AI
+                  </Button>
                 </div>
               )}
             </Card>

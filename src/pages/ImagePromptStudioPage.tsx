@@ -48,6 +48,24 @@ export const ImagePromptStudioPage: React.FC = () => {
   const [selectedModifiers, setSelectedModifiers] = useState<string[]>([]);
   const [activeNegModules, setActiveNegModules] = useState<string[]>(['general_quality', 'anatomy', 'unwanted_elements']);
   const [targetGenerator, setTargetGenerator] = useState<'general' | 'gemini' | 'midjourney' | 'flux'>('general');
+  const [selectedAspectRatio, setSelectedAspectRatio] = useState('9:16');
+
+  useEffect(() => {
+    if (activeProject) {
+      const defaultAspect = activeProject.platform === 'youtube' ? '16:9' : '9:16';
+      setSelectedAspectRatio(activeProject.aspectRatio || defaultAspect);
+    }
+  }, [activeProject]);
+
+  const handleAspectChange = async (aspect: string) => {
+    setSelectedAspectRatio(aspect);
+    if (activeProject) {
+      await updateProject(activeProject.id, {
+        aspectRatio: aspect
+      });
+      toast.success(`Aspect ratio updated to ${aspect}`);
+    }
+  };
 
   useEffect(() => {
     if (projectId) {
@@ -100,6 +118,7 @@ export const ImagePromptStudioPage: React.FC = () => {
       stylePresetText: styleText,
       moodKeywords,
       modifiers: selectedModifiers,
+      aspectRatio: selectedAspectRatio,
     });
   };
 
@@ -126,6 +145,8 @@ export const ImagePromptStudioPage: React.FC = () => {
 
     const projectChars = characters.filter((c) => activeProject.characterIds.includes(c.id));
     const charSnippets = projectChars.map((c) => c.promptSnippet).join(', ');
+    // Gather reference images from all linked characters (first image of first char with images)
+    const charImages = projectChars.find((c) => c.referenceImages?.length)?.referenceImages;
     const styleText = stylePresets.find((s) => s.id === selectedStyleId)?.promptText || '';
     const moodKeywords = moods.find((m) => m.id === selectedMoodId)?.keywords || '';
 
@@ -141,8 +162,10 @@ export const ImagePromptStudioPage: React.FC = () => {
         lightingConfig: `${selectedScene.lighting.setup} setup, color grade: ${selectedScene.lighting.colorGrade}`,
         stylePreset: styleText,
         characterSnippet: charSnippets,
+        characterImages: charImages,
         customModifiers: selectedModifiers,
         negativePrompt: getNegativePromptText(),
+        aspectRatio: selectedAspectRatio,
       });
 
       const nextPrompt: ImagePrompt = {
@@ -176,6 +199,7 @@ export const ImagePromptStudioPage: React.FC = () => {
     try {
       const projectChars = characters.filter((c) => activeProject.characterIds.includes(c.id));
       const charSnippets = projectChars.map((c) => c.promptSnippet).join(', ');
+      const charImages = projectChars.find((c) => c.referenceImages?.length)?.referenceImages;
       const styleText = stylePresets.find((s) => s.id === selectedStyleId)?.promptText || '';
       const moodKeywords = moods.find((m) => m.id === selectedMoodId)?.keywords || '';
 
@@ -195,8 +219,10 @@ export const ImagePromptStudioPage: React.FC = () => {
           lightingConfig: `${s.lighting.setup} setup, color grade: ${s.lighting.colorGrade}`,
           stylePreset: styleText,
           characterSnippet: charSnippets,
+          characterImages: charImages,
           customModifiers: selectedModifiers,
           negativePrompt: getNegativePromptText(),
+          aspectRatio: selectedAspectRatio,
         });
 
         const nextPrompt: ImagePrompt = {
@@ -312,7 +338,7 @@ export const ImagePromptStudioPage: React.FC = () => {
             Modular Layer Configuration
           </h3>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-md)' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 'var(--space-md)' }}>
             <Select
               label="Visual Style Preset"
               value={selectedStyleId}
@@ -325,6 +351,13 @@ export const ImagePromptStudioPage: React.FC = () => {
               value={selectedMoodId}
               onChange={(e) => setSelectedMoodId(e.target.value)}
               options={moods.map((m) => ({ value: m.id, label: m.label }))}
+            />
+
+            <Select
+              label="Aspect Ratio Override"
+              value={selectedAspectRatio}
+              onChange={(e) => handleAspectChange(e.target.value)}
+              options={aspectRatios.map((a) => ({ value: a.id, label: `${a.icon} ${a.label}` }))}
             />
           </div>
 

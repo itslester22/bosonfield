@@ -1,0 +1,119 @@
+- generic [ref=e3]:
+  - region "Notifications alt+T"
+  - generic [ref=e4]:
+    - generic [ref=e5]:
+      - img [ref=e7]
+      - generic [ref=e11]: Director Studio
+    - navigation [ref=e12]:
+      - link "Dashboard" [ref=e13] [cursor=pointer]:
+        - /url: "#/"
+        - img [ref=e14]
+        - generic [ref=e19]: Dashboard
+      - link "Idea Generator" [ref=e20] [cursor=pointer]:
+        - /url: "#/ideas"
+        - img [ref=e21]
+        - generic [ref=e23]: Idea Generator
+      - link "Character Studio" [ref=e24] [cursor=pointer]:
+        - /url: "#/characters"
+        - img [ref=e25]
+        - generic [ref=e28]: Character Studio
+      - link "AI Chat" [ref=e29] [cursor=pointer]:
+        - /url: "#/chat"
+        - img [ref=e30]
+        - generic [ref=e32]: AI Chat
+      - generic [ref=e132]: Mars Colony
+      - link "Storyboard" [ref=e133] [cursor=pointer]:
+        - /url: "#/project/proj_1783261163342_aftap/storyboard"
+        - img [ref=e134]
+        - generic [ref=e136]: Storyboard
+      - link "Image Prompts" [ref=e137] [cursor=pointer]:
+        - /url: "#/project/proj_1783261163342_aftap/images"
+        - img [ref=e138]
+        - generic [ref=e142]: Image Prompts
+      - link "Script Writer" [ref=e143] [cursor=pointer]:
+        - /url: "#/project/proj_1783261163342_aftap/scripts"
+        - img [ref=e144]
+        - generic [ref=e147]: Script Writer
+      - link "Video Prompts" [ref=e148] [cursor=pointer]:
+        - /url: "#/project/proj_1783261163342_aftap/video"
+        - img [ref=e149]
+        - generic [ref=e152]: Video Prompts
+      - link "Cinema Studio" [ref=e153] [cursor=pointer]:
+        - /url: "#/project/proj_1783261163342_aftap/cinema"
+        - img [ref=e154]
+        - generic [ref=e159]: Cinema Studio
+      - link "Export" [ref=e160] [cursor=pointer]:
+        - /url: "#/project/proj_1783261163342_aftap/export"
+        - img [ref=e161]
+        - generic [ref=e164]: Export
+      - generic [ref=e34]: Tools
+      - link "Prompt Library" [ref=e35] [cursor=pointer]:
+        - /url: "#/library"
+        - img [ref=e36]
+        - generic [ref=e38]: Prompt Library
+      - link "Settings" [ref=e39] [cursor=pointer]:
+        - /url: "#/settings"
+        - img [ref=e40]
+        - generic [ref=e43]: Settings
+    - button [ref=e45] [cursor=pointer]:
+      - img [ref=e46]
+  - generic [ref=e48]:
+    - banner [ref=e49]:
+      - generic [ref=e50]:
+        - heading "Idea Generator" [level=2] [ref=e245]
+        - combobox [ref=e166] [cursor=pointer]:
+          - option "Select active project..."
+          - option "🎬 Mars Colony" [selected]
+          - option "🎬 Space Odyssey"
+      - generic [ref=e52]:
+        - button "Toggle light/dark theme" [ref=e53] [cursor=pointer]:
+          - img [ref=e54]
+        - button "Creative Copilot" [ref=e60] [cursor=pointer]:
+          - img [ref=e61]
+          - generic [ref=e64]: Creative Copilot
+    - main [ref=e65]:
+      - generic [ref=e246]:
+        - generic [ref=e247]:
+          - heading "💡 Creative Director Idea Engine" [level=2] [ref=e248]
+          - paragraph [ref=e249]: Brainstorm viral hooks, thematic narratives, and high-retention video outlines.
+        - generic [ref=e250]:
+          - generic [ref=e251] [cursor=pointer]:
+            - generic [ref=e252]:
+              - button "Creative Director" [ref=e253]
+              - button "Script Decompiler" [active] [ref=e254]
+            - generic [ref=e299]:
+              - generic [ref=e300]: Pasted Script Transcript
+              - textbox "Pasted Script Transcript" [ref=e301]:
+                - /placeholder: Paste your existing script or narration transcript here...
+            - generic [ref=e259]:
+              - generic [ref=e260]: Decompilation Mode
+              - combobox "Decompilation Mode" [ref=e302]:
+                - option "Decompile to Visual Concept" [selected]
+                - option "Decompile & Re-style"
+                - option "Direct to Storyboard (6 Scenes)"
+            - generic [ref=e303]:
+              - generic [ref=e304]: Character Cast (Optional)
+              - combobox "Character Cast (Optional)" [ref=e306]:
+                - option "No character assigned" [selected]
+                - option "Commander Sarah (@sarah)"
+            - button "Decompile Script" [disabled] [ref=e307]:
+              - img [ref=e308]
+              - text: Decompile Script
+          - generic [ref=e293]:
+            - img [ref=e294]
+            - heading "Idea Engine Ready" [level=4] [ref=e297]
+            - paragraph [ref=e298]: Configure settings on the left and hit Generate to view concepts.
+    - generic [ref=e119]:
+      - generic [ref=e120]:
+        - img [ref=e121]
+        - generic [ref=e123]:
+          - text: "Active Model:"
+          - strong [ref=e124]: 9Router (Local Unified Proxy) (oc/big-pickle)
+      - generic [ref=e125]:
+        - generic [ref=e241]:
+          - img [ref=e242]
+          - text: Connected
+        - generic [ref=e129]: "|"
+        - generic [ref=e130]:
+          - text: "Session Tokens:"
+          - strong [ref=e131]: "0"

@@ -18,6 +18,7 @@ export interface Project {
   theme: string;
   tone: { serious: number; dark: number }; // 0-100 sliders
   platform: Platform;
+  aspectRatio?: string;
   characterIds: string[];
   idea: Idea | null;
   scenes: Scene[];

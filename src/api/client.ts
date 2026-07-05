@@ -17,7 +17,7 @@ import { PROMPT_ENHANCER_SYSTEM } from './prompts/promptEnhancer';
 
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant';
-  content: string;
+  content: string | any;
 }
 
 // Utility to extract JSON from AI response (dealing with potential markdown wrapping)
@@ -304,9 +304,31 @@ Provide 3 diverse ideas following the specified format.
     return result.ideas || [];
   }
 
+  // Build a user message content that optionally includes a character reference image
+  private buildUserContent(text: string, characterImages?: string[]): string | any[] {
+    if (!characterImages || characterImages.length === 0) return text;
+    const firstImage = characterImages[0];
+    const mimeType = firstImage.match(/data:([^;]+);/)?.[1] || 'image/jpeg';
+    const cleanBase64 = firstImage.includes(',') ? firstImage.split(',')[1] : firstImage;
+    return [
+      {
+        type: 'text',
+        text: `${text}\n\n[A reference image of the character is attached below. Use it to maintain visual consistency in all scene descriptions and prompts.]`,
+      },
+      {
+        type: 'image_url',
+        image_url: { url: `data:${mimeType};base64,${cleanBase64}` },
+      },
+    ];
+  }
+
   // Generate storyboard scenes from an idea
-  async generateStoryboard(idea: Idea, characterSnippet?: string): Promise<Partial<Scene>[]> {
-    const promptMessage = `
+  async generateStoryboard(
+    idea: Idea,
+    characterSnippet?: string,
+    characterImages?: string[]
+  ): Promise<Partial<Scene>[]> {
+    const promptText = `
 Generate a 6-scene storyboard breakdown based on this video concept:
 Title: ${idea.title}
 Concept: ${idea.concept}
@@ -314,15 +336,17 @@ Hook line: ${idea.hookLine}
 Target Emotion: ${idea.targetEmotion}
 Scenes preview: ${idea.scenes_preview.join(' -> ')}
 
-${characterSnippet ? `Incorporate this character into the scenes: ${characterSnippet}` : ''}
+${characterSnippet ? `Character description: ${characterSnippet}` : ''}
 
 Return exactly 6 scenes matching the Hook -> Setup -> Rising Action -> Climax -> Resolution -> Ending arc.
 `;
 
+    const userContent = this.buildUserContent(promptText, characterImages);
+
     const responseText = await this.chat(
       [
         { role: 'system', content: SCENE_BREAKER_SYSTEM },
-        { role: 'user', content: promptMessage },
+        { role: 'user', content: userContent },
       ],
       undefined,
       16384
@@ -344,10 +368,12 @@ Return exactly 6 scenes matching the Hook -> Setup -> Rising Action -> Climax ->
     lightingConfig: string;
     stylePreset: string;
     characterSnippet?: string;
+    characterImages?: string[];  // base64 reference images
     customModifiers?: string[];
     negativePrompt?: string;
+    aspectRatio?: string;
   }): Promise<Omit<ImagePrompt, 'id' | 'sceneId' | 'createdAt'>> {
-    const promptMessage = `
+    const promptText = `
 Generate a master image prompt for Scene ${params.sceneNumber} (${params.sceneBeat}):
 Description: ${params.sceneDescription}
 Setting: ${params.setting}
@@ -356,14 +382,18 @@ Atmosphere Mood: ${params.mood}
 Camera details: ${params.cameraConfig}
 Lighting details: ${params.lightingConfig}
 Style Preset details: ${params.stylePreset}
-${params.characterSnippet ? `Character description: ${params.characterSnippet}` : ''}
+${params.aspectRatio ? `Aspect Ratio Target: ${params.aspectRatio}. CRITICAL: The entire assembled prompt MUST reflect ${params.aspectRatio} framing. Start assembledPrompt with the orientation tag.` : ''}
+${params.characterSnippet ? `Character description (text): ${params.characterSnippet}` : ''}
+${params.characterImages && params.characterImages.length > 0 ? `[Character reference image attached — prioritize the visual details from the image over the text description for accuracy]` : ''}
 ${params.customModifiers && params.customModifiers.length > 0 ? `Custom Modifiers: ${params.customModifiers.join(', ')}` : ''}
 ${params.negativePrompt ? `Exclude: ${params.negativePrompt}` : ''}
 `;
 
+    const userContent = this.buildUserContent(promptText, params.characterImages);
+
     const responseText = await this.chat([
       { role: 'system', content: IMAGE_PROMPTER_SYSTEM },
-      { role: 'user', content: promptMessage }
+      { role: 'user', content: userContent }
     ]);
 
     const result = extractJSON(responseText);
@@ -392,22 +422,28 @@ ${params.negativePrompt ? `Exclude: ${params.negativePrompt}` : ''}
     cameraConfig: string;
     lightingConfig: string;
     characterSnippet?: string;
+    characterImages?: string[];  // base64 reference images
     continuityNote?: string;
+    aspectRatio?: string;
   }): Promise<Omit<VideoPrompt, 'id' | 'sceneId' | 'createdAt'>> {
-    const promptMessage = `
+    const promptText = `
 Write video generation prompts for Scene ${params.sceneNumber}:
 Description: ${params.sceneDescription}
 Setting: ${params.setting}
 Action taking place: ${params.action}
 Camera Config: ${params.cameraConfig}
 Lighting setup: ${params.lightingConfig}
-${params.characterSnippet ? `Character in frame: ${params.characterSnippet}` : ''}
+${params.aspectRatio ? `Aspect Ratio Target: ${params.aspectRatio}. CRITICAL: ALL prompt variants (veoPrompt, runwayPrompt, klingPrompt, generalPrompt) MUST start with the aspect ratio framing tag matching ${params.aspectRatio}.` : ''}
+${params.characterSnippet ? `Character description (text): ${params.characterSnippet}` : ''}
+${params.characterImages && params.characterImages.length > 0 ? `[Character reference image attached — use it for visual accuracy]` : ''}
 ${params.continuityNote ? `Continuity from previous scene: ${params.continuityNote}` : ''}
 `;
 
+    const userContent = this.buildUserContent(promptText, params.characterImages);
+
     const responseText = await this.chat([
       { role: 'system', content: VIDEO_PROMPTER_SYSTEM },
-      { role: 'user', content: promptMessage }
+      { role: 'user', content: userContent }
     ]);
 
     const result = extractJSON(responseText);
@@ -592,6 +628,51 @@ Always output your response in this exact JSON format (do not include markdown w
 
     const result = extractJSON(responseText);
     return result.scenes || [];
+  }
+
+  // Analyze a character reference image and extract visual attributes
+  async analyzeCharacterImage(imageBase64: string): Promise<any> {
+    // Strip data URL prefix if present
+    const cleanBase64 = imageBase64.includes(',') ? imageBase64.split(',')[1] : imageBase64;
+    const mimeType = imageBase64.match(/data:([^;]+);/)?.[1] || 'image/jpeg';
+
+    const promptMessage = [
+      {
+        type: 'text',
+        text: 'Analyze this character reference image. Extract and structure their visual attributes into the requested JSON format. Ensure details are highly descriptive to help text-to-image models reproduce this character accurately.',
+      },
+      {
+        type: 'image_url',
+        image_url: {
+          url: `data:${mimeType};base64,${cleanBase64}`,
+        },
+      },
+    ];
+
+    const systemPrompt = `
+You are a professional character concept designer and visual inspector.
+Analyze the provided character image and return a JSON structure matching this format exactly (do not include markdown code wrapping or extra text, output raw JSON):
+{
+  "name": "Suggested Character Name",
+  "alias": "suggestedshortalias", // all lowercase, alphanumeric only, no spaces
+  "appearance": {
+    "body": "Describe their physical build, height description, age range, body type",
+    "face": "Describe facial features, eye shape/color, hair style/color, expression details",
+    "clothing": "Describe their clothing garments, layers, fabrics, and styling",
+    "accessories": "Describe any hats, eyewear, jewelry, or props they are holding",
+    "colors": ["List of main color names in their palette"],
+    "distinguishingFeatures": "Describe any unique hallmarks: scars, moles, highlights, clothing patterns"
+  },
+  "personality": "Describe their attitude, posture style, or character archetype"
+}
+`;
+
+    const responseText = await this.chat([
+      { role: 'system', content: systemPrompt },
+      { role: 'user', content: promptMessage },
+    ]);
+
+    return extractJSON(responseText);
   }
 }
 

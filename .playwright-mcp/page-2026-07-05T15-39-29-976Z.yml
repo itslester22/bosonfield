@@ -1,0 +1,176 @@
+- generic [ref=e3]:
+  - region "Notifications alt+T"
+  - generic [ref=e4]:
+    - generic [ref=e5]:
+      - img [ref=e7]
+      - generic [ref=e11]: Director Studio
+    - navigation [ref=e12]:
+      - link "Dashboard" [ref=e13] [cursor=pointer]:
+        - /url: "#/"
+        - img [ref=e14]
+        - generic [ref=e19]: Dashboard
+      - link "Idea Generator" [active] [ref=e20] [cursor=pointer]:
+        - /url: "#/ideas"
+        - img [ref=e21]
+        - generic [ref=e23]: Idea Generator
+      - link "Character Studio" [ref=e24] [cursor=pointer]:
+        - /url: "#/characters"
+        - img [ref=e25]
+        - generic [ref=e28]: Character Studio
+      - link "AI Chat" [ref=e29] [cursor=pointer]:
+        - /url: "#/chat"
+        - img [ref=e30]
+        - generic [ref=e32]: AI Chat
+      - generic [ref=e132]: Mars Colony
+      - link "Storyboard" [ref=e133] [cursor=pointer]:
+        - /url: "#/project/proj_1783261163342_aftap/storyboard"
+        - img [ref=e134]
+        - generic [ref=e136]: Storyboard
+      - link "Image Prompts" [ref=e137] [cursor=pointer]:
+        - /url: "#/project/proj_1783261163342_aftap/images"
+        - img [ref=e138]
+        - generic [ref=e142]: Image Prompts
+      - link "Script Writer" [ref=e143] [cursor=pointer]:
+        - /url: "#/project/proj_1783261163342_aftap/scripts"
+        - img [ref=e144]
+        - generic [ref=e147]: Script Writer
+      - link "Video Prompts" [ref=e148] [cursor=pointer]:
+        - /url: "#/project/proj_1783261163342_aftap/video"
+        - img [ref=e149]
+        - generic [ref=e152]: Video Prompts
+      - link "Cinema Studio" [ref=e153] [cursor=pointer]:
+        - /url: "#/project/proj_1783261163342_aftap/cinema"
+        - img [ref=e154]
+        - generic [ref=e159]: Cinema Studio
+      - link "Export" [ref=e160] [cursor=pointer]:
+        - /url: "#/project/proj_1783261163342_aftap/export"
+        - img [ref=e161]
+        - generic [ref=e164]: Export
+      - generic [ref=e34]: Tools
+      - link "Prompt Library" [ref=e35] [cursor=pointer]:
+        - /url: "#/library"
+        - img [ref=e36]
+        - generic [ref=e38]: Prompt Library
+      - link "Settings" [ref=e39] [cursor=pointer]:
+        - /url: "#/settings"
+        - img [ref=e40]
+        - generic [ref=e43]: Settings
+    - button [ref=e45] [cursor=pointer]:
+      - img [ref=e46]
+  - generic [ref=e48]:
+    - banner [ref=e49]:
+      - generic [ref=e50]:
+        - heading "Idea Generator" [level=2] [ref=e245]
+        - combobox [ref=e166] [cursor=pointer]:
+          - option "Select active project..."
+          - option "🎬 Mars Colony" [selected]
+          - option "🎬 Space Odyssey"
+      - generic [ref=e52]:
+        - button "Toggle light/dark theme" [ref=e53] [cursor=pointer]:
+          - img [ref=e54]
+        - button "Creative Copilot" [ref=e60] [cursor=pointer]:
+          - img [ref=e61]
+          - generic [ref=e64]: Creative Copilot
+    - main [ref=e65]:
+      - generic [ref=e246]:
+        - generic [ref=e247]:
+          - heading "💡 Creative Director Idea Engine" [level=2] [ref=e248]
+          - paragraph [ref=e249]: Brainstorm viral hooks, thematic narratives, and high-retention video outlines.
+        - generic [ref=e250]:
+          - generic [ref=e251] [cursor=pointer]:
+            - generic [ref=e252]:
+              - button "Creative Director" [ref=e253]
+              - button "Script Decompiler" [ref=e254]
+            - generic [ref=e255]:
+              - generic [ref=e256]: Video Category
+              - combobox "Video Category" [ref=e258]:
+                - option "😂 Comedy"
+                - option "👻 Horror"
+                - option "💥 Action"
+                - option "🎭 Drama"
+                - option "❤️ Romance"
+                - option "🚀 Sci-Fi" [selected]
+                - option "🧙 Fantasy"
+                - option "🔍 Mystery"
+                - option "📚 Educational"
+                - option "🔥 Motivational"
+                - option "🎬 Documentary"
+                - option "💡 Explainer"
+                - option "📦 Product Demo"
+                - option "📱 UGC Ad"
+                - option "⭐ Testimonial"
+                - option "🏢 Brand Story"
+                - option "📖 Storytime"
+                - option "😌 Satisfying"
+                - option "🎧 ASMR"
+                - option "🏆 Challenge"
+            - generic [ref=e259]:
+              - generic [ref=e260]: Thematic Narrative
+              - combobox "Thematic Narrative" [ref=e262]:
+                - option "Underdog Story"
+                - option "Revenge Arc"
+                - option "Fish Out of Water"
+                - option "Quest / Journey" [selected]
+                - option "Rags to Riches"
+                - option "Forbidden / Taboo"
+                - option "Redemption"
+                - option "Survival"
+                - option "Rivalry"
+                - option "Transformation"
+                - option "Mystery / Reveal"
+                - option "Coming of Age"
+                - option "Heist / Scheme"
+                - option "Last Stand"
+                - option "Love Story"
+                - option "What If...?"
+            - generic [ref=e263]:
+              - generic [ref=e264]: Target Platform
+              - combobox "Target Platform" [ref=e266]:
+                - option "TikTok Video (Vertical 9:16)"
+                - option "YouTube Shorts (Vertical 9:16)"
+                - option "Instagram Reels (Vertical 9:16)"
+                - option "YouTube Standard (Horizontal 16:9)" [selected]
+            - generic [ref=e267]:
+              - generic [ref=e268]: Target Audience
+              - textbox "Target Audience" [ref=e270]:
+                - /placeholder: e.g. Gen Z, Tech Professionals, Kids
+                - text: Gen Z
+            - generic [ref=e271]:
+              - generic [ref=e272]: Character Cast (Optional)
+              - combobox "Character Cast (Optional)" [ref=e274]:
+                - option "No character assigned" [selected]
+                - option "Commander Sarah (@sarah)"
+            - generic [ref=e275]:
+              - generic [ref=e276]: Trend / Hashtags (Optional)
+              - textbox "Trend / Hashtags (Optional)" [ref=e278]:
+                - /placeholder: e.g. skeleton warrior dance, cyberpunk aesthetic
+            - generic [ref=e279]:
+              - generic [ref=e280]:
+                - generic [ref=e281]: Serious Tone
+                - strong [ref=e282]: 50%
+              - slider [ref=e283]: "50"
+              - generic [ref=e284]:
+                - generic [ref=e285]: Dark Atmosphere
+                - strong [ref=e286]: 30%
+              - slider [ref=e287]: "30"
+            - button "Generate Ideas" [ref=e288]:
+              - img [ref=e289]
+              - text: Generate Ideas
+          - generic [ref=e293]:
+            - img [ref=e294]
+            - heading "Idea Engine Ready" [level=4] [ref=e297]
+            - paragraph [ref=e298]: Configure settings on the left and hit Generate to view concepts.
+    - generic [ref=e119]:
+      - generic [ref=e120]:
+        - img [ref=e121]
+        - generic [ref=e123]:
+          - text: "Active Model:"
+          - strong [ref=e124]: 9Router (Local Unified Proxy) (oc/big-pickle)
+      - generic [ref=e125]:
+        - generic [ref=e241]:
+          - img [ref=e242]
+          - text: Connected
+        - generic [ref=e129]: "|"
+        - generic [ref=e130]:
+          - text: "Session Tokens:"
+          - strong [ref=e131]: "0"

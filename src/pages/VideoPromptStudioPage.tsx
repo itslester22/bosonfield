@@ -21,7 +21,7 @@ export const VideoPromptStudioPage: React.FC = () => {
   const { activeProject, loadProjectById, updateScene, updateProject } = useProjectStore();
   const { characters, loadCharacters } = useCharacterStore();
   const { activeSceneIndex, setActiveSceneIndex, setActiveProjectId, setActivePage } = useUIStore();
-  const { cameraMovements, shotTypes } = usePresetStore();
+  const { cameraMovements, shotTypes, aspectRatios } = usePresetStore();
 
   const [isGenerating, setIsGenerating] = useState(false);
   const [isBatchGenerating, setIsBatchGenerating] = useState(false);
@@ -33,6 +33,24 @@ export const VideoPromptStudioPage: React.FC = () => {
   const [sec_0_3, setSec_0_3] = useState('');
   const [sec_3_7, setSec_3_7] = useState('');
   const [sec_7_10, setSec_7_10] = useState('');
+  const [selectedAspectRatio, setSelectedAspectRatio] = useState('9:16');
+
+  useEffect(() => {
+    if (activeProject) {
+      const defaultAspect = activeProject.platform === 'youtube' ? '16:9' : '9:16';
+      setSelectedAspectRatio(activeProject.aspectRatio || defaultAspect);
+    }
+  }, [activeProject]);
+
+  const handleAspectChange = async (aspect: string) => {
+    setSelectedAspectRatio(aspect);
+    if (activeProject) {
+      await updateProject(activeProject.id, {
+        aspectRatio: aspect
+      });
+      toast.success(`Aspect ratio updated to ${aspect}`);
+    }
+  };
 
   useEffect(() => {
     if (projectId) {
@@ -115,6 +133,7 @@ export const VideoPromptStudioPage: React.FC = () => {
 
     const character = characters.find((c) => activeProject.characterIds.includes(c.id));
     const charSnippet = character ? `${character.name} (@${character.alias}): ${character.promptSnippet}` : '';
+    const charImages = character?.referenceImages?.length ? character.referenceImages : undefined;
     
     // Continuity note from previous scene if available
     const prevScene = activeSceneIndex > 0 ? scenes[activeSceneIndex - 1] : null;
@@ -131,7 +150,9 @@ export const VideoPromptStudioPage: React.FC = () => {
         cameraConfig: `${shotTypeOverride} framing, ${motionPreset} movement (${motionSpeed} speed)`,
         lightingConfig: `${selectedScene.lighting.setup} setup, grade: ${selectedScene.lighting.colorGrade}`,
         characterSnippet: charSnippet,
+        characterImages: charImages,
         continuityNote,
+        aspectRatio: selectedAspectRatio,
       });
 
       const nextVp: VideoPrompt = {
@@ -163,6 +184,7 @@ export const VideoPromptStudioPage: React.FC = () => {
     try {
       const character = characters.find((c) => activeProject.characterIds.includes(c.id));
       const charSnippet = character ? `${character.name} (@${character.alias}): ${character.promptSnippet}` : '';
+      const charImages = character?.referenceImages?.length ? character.referenceImages : undefined;
 
       const updatedScenes = [...scenes];
 
@@ -182,7 +204,9 @@ export const VideoPromptStudioPage: React.FC = () => {
           cameraConfig: `${s.camera.shotType} framing, ${s.camera.movement} movement (${s.camera.movementSpeed} speed)`,
           lightingConfig: `${s.lighting.setup} setup, grade: ${s.lighting.colorGrade}`,
           characterSnippet: charSnippet,
+          characterImages: charImages,
           continuityNote,
+          aspectRatio: selectedAspectRatio,
         });
 
         const nextVp: VideoPrompt = {
@@ -284,6 +308,16 @@ export const VideoPromptStudioPage: React.FC = () => {
                 { value: 'fast', label: 'Fast Panning' },
               ]}
             />
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-sm)' }}>
+            <Select
+              label="Aspect Ratio Override"
+              value={selectedAspectRatio}
+              onChange={(e) => handleAspectChange(e.target.value)}
+              options={aspectRatios.map((a) => ({ value: a.id, label: `${a.icon} ${a.label}` }))}
+            />
+            <div />
           </div>
 
           {/* Action timeline (0-3s, 3-7s, 7-10s) */}

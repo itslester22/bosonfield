@@ -1,16 +1,5 @@
 import { CameraConfig, LightingConfig } from '../types/cinema';
 
-interface PromptAssemblyConfig {
-  characterSnippet?: string;
-  setting?: string;
-  action?: string;
-  camera?: CameraConfig;
-  lighting?: LightingConfig;
-  stylePresetText?: string;
-  moodKeywords?: string;
-  modifiers?: string[];
-}
-
 export function formatCamera(camera?: CameraConfig): string {
   if (!camera) return '';
   const parts: string[] = [];
@@ -92,6 +81,18 @@ export function formatLighting(lighting?: LightingConfig): string {
   return parts.length > 0 ? parts.join(', ') : '';
 }
 
+export interface PromptAssemblyConfig {
+  characterSnippet?: string;
+  setting?: string;
+  action?: string;
+  camera?: CameraConfig;
+  lighting?: LightingConfig;
+  stylePresetText?: string;
+  moodKeywords?: string;
+  modifiers?: string[];
+  aspectRatio?: string;
+}
+
 export function assembleImagePrompt(config: PromptAssemblyConfig): string {
   const layers = [
     config.characterSnippet,                      // Layer 1
@@ -104,5 +105,16 @@ export function assembleImagePrompt(config: PromptAssemblyConfig): string {
     config.modifiers && config.modifiers.length > 0 ? config.modifiers.join(', ') : '', // Layer 8
   ].filter(Boolean);
   
-  return layers.join('. ') + '.';
+  let basePrompt = layers.join('. ') + '.';
+  
+  if (config.aspectRatio) {
+    const isVertical = config.aspectRatio === '9:16' || config.aspectRatio === '3:4' || config.aspectRatio === '4:5';
+    const aspectDescription = isVertical
+      ? `vertical framing, ${config.aspectRatio} aspect ratio format, portrait composition, tall mobile screen orientation`
+      : `horizontal framing, ${config.aspectRatio} widescreen aspect ratio, landscape layout, wide theater composition`;
+    
+    basePrompt = `${isVertical ? 'Vertical 9:16 composition' : 'Landscape 16:9 widescreen'}. ${basePrompt} Configured layout: ${aspectDescription}.`;
+  }
+  
+  return basePrompt;
 }

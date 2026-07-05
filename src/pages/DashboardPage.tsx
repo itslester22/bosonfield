@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useProjectStore } from '../store/useProjectStore';
 import { useCharacterStore } from '../store/useCharacterStore';
@@ -11,9 +11,11 @@ import { Select } from '../components/common/Select';
 import { Modal } from '../components/common/Modal';
 import { Badge } from '../components/common/Badge';
 import { LoadingSpinner } from '../components/common/LoadingSpinner';
-import { PlusCircle, Search, Video, Trash2, Copy, Eye, FolderOpen, ArrowRight, UserCheck } from 'lucide-react';
+import { PlusCircle, Search, Video, Trash2, Copy, ArrowRight, UserCheck, Download, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { Platform } from '../types/settings';
+import { exportProjectToFile, parseBackupFile } from '../utils/projectBackup';
+import { db } from '../db/database';
 
 export const DashboardPage: React.FC = () => {
   const { projects, isLoading, loadProjects, addProject, deleteProject, duplicateProject, setActiveProject } = useProjectStore();
@@ -23,6 +25,8 @@ export const DashboardPage: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [isWizardOpen, setIsWizardOpen] = useState(false);
   const [wizardStep, setWizardStep] = useState(1);
+  const [isImporting, setIsImporting] = useState(false);
+  const importInputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
 
   // Wizard form state
@@ -100,6 +104,65 @@ export const DashboardPage: React.FC = () => {
     );
   };
 
+  // Export a single project to a .dsp file
+  const handleExportProject = (e: React.MouseEvent, projectId: string) => {
+    e.stopPropagation();
+    const proj = projects.find((p) => p.id === projectId);
+    if (!proj) return;
+    const linkedChars = characters.filter((c) => proj.characterIds.includes(c.id));
+    exportProjectToFile(proj, linkedChars);
+    toast.success(`Exported "${proj.name}" as .dsp backup file!`);
+  };
+
+  // Import a project from a .dsp file
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    e.target.value = ''; // reset so same file can be re-imported
+
+    setIsImporting(true);
+    toast.loading('Restoring project from backup file...');
+
+    try {
+      const backup = await parseBackupFile(file);
+      if (!backup) throw new Error('Empty or invalid backup.');
+
+      if (backup.project) {
+        // Single-project restore — generate a fresh ID to avoid collisions
+        const now = new Date();
+        const newProjectId = `proj_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+        const restoredProject = {
+          ...backup.project,
+          id: newProjectId,
+          name: `${backup.project.name} (Restored)`,
+          createdAt: now,
+          updatedAt: now,
+          scenes: backup.project.scenes.map((s) => ({ ...s, projectId: newProjectId })),
+        };
+        await db.projects.put(restoredProject);
+
+        // Restore characters (upsert — won't overwrite existing with same ID)
+        if (backup.characters?.length) {
+          for (const char of backup.characters) {
+            const existing = await db.characters.get(char.id);
+            if (!existing) await db.characters.put(char);
+          }
+        }
+
+        await loadProjects();
+        await loadCharacters();
+        toast.dismiss();
+        toast.success(`Project "${backup.project.name}" restored successfully!`);
+      }
+    } catch (err: any) {
+      toast.dismiss();
+      console.error(err);
+      toast.error(`Import failed: ${err.message}`);
+    } finally {
+      setIsImporting(false);
+    }
+  };
+
   const filteredProjects = projects.filter((p) =>
     p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
     p.category.toLowerCase().includes(searchQuery.toLowerCase())
@@ -145,6 +208,24 @@ export const DashboardPage: React.FC = () => {
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <h3>Active Projects</h3>
           <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-md)' }}>
+            {/* Hidden file input for import */}
+            <input
+              ref={importInputRef}
+              type="file"
+              accept=".dsp,.json"
+              style={{ display: 'none' }}
+              onChange={handleImportFile}
+            />
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={<Upload size={14} style={{ marginRight: '4px' }} />}
+              onClick={() => importInputRef.current?.click()}
+              disabled={isImporting}
+              title="Import a .dsp project backup file"
+            >
+              {isImporting ? 'Restoring...' : 'Import .dsp'}
+            </Button>
             <Input
               type="text"
               placeholder="Search projects..."
@@ -236,6 +317,13 @@ export const DashboardPage: React.FC = () => {
                   <span>Updated: {p.updatedAt.toLocaleDateString()}</span>
                   
                   <div style={{ display: 'flex', gap: '4px' }}>
+                    <button
+                      onClick={(e) => handleExportProject(e, p.id)}
+                      style={{ padding: '4px', color: 'var(--accent-primary)' }}
+                      title="Export project as .dsp backup file"
+                    >
+                      <Download size={12} />
+                    </button>
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
