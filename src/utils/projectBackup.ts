@@ -8,7 +8,7 @@
  *  - All linked characters including reference images (base64)
  *  - Idea data
  * 
- * Format: .dsp  (Director Studio Project)
+ * Format: .dsp (Bosonfield project backup; legacy Director Studio files supported)
  */
 
 import { Project } from '../types/project';
@@ -19,7 +19,7 @@ export const BACKUP_EXTENSION = '.dsp';
 
 export interface ProjectBackup {
   _version: string;
-  _appName: 'Director Studio';
+  _appName: 'Bosonfield' | 'Director Studio';
   _exportedAt: string;
   project: Project;
   characters: Character[]; // All characters linked to this project
@@ -31,7 +31,7 @@ export interface ProjectBackup {
 export function exportProjectToFile(project: Project, linkedCharacters: Character[]): void {
   const backup: ProjectBackup = {
     _version: BACKUP_VERSION,
-    _appName: 'Director Studio',
+    _appName: 'Bosonfield',
     _exportedAt: new Date().toISOString(),
     project,
     characters: linkedCharacters,
@@ -58,7 +58,7 @@ export function exportProjectToFile(project: Project, linkedCharacters: Characte
 export function exportAllProjectsToFile(projects: Project[], allCharacters: Character[]): void {
   const backup = {
     _version: BACKUP_VERSION,
-    _appName: 'Director Studio',
+    _appName: 'Bosonfield',
     _exportedAt: new Date().toISOString(),
     _type: 'full_backup',
     projects,
@@ -92,8 +92,8 @@ export function parseBackupFile(file: File): Promise<ProjectBackup | null> {
         const text = e.target?.result as string;
         const parsed = JSON.parse(text);
 
-        if (parsed._appName !== 'Director Studio') {
-          reject(new Error('Invalid backup file: not a Director Studio file.'));
+        if (parsed._appName !== 'Bosonfield' && parsed._appName !== 'Director Studio') {
+          reject(new Error('Invalid backup file: not a Bosonfield project file.'));
           return;
         }
 

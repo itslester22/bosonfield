@@ -1,6 +1,6 @@
 # 📜 CHANGELOG.md — Version History & Iterations
 
-All notable changes to the Director Studio application are documented in this file.
+All notable changes to the Bosonfield (formerly Director Studio) application are documented in this file.
 
 ---
 

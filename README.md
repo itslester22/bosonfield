@@ -1,84 +1,81 @@
-# 🎬 Director Studio — Higgsfield-Inspired AI Pre-Production Control Room
+# Bosonfield
 
-Director Studio is a local-first, API-powered creative control room that acts as your personal AI Director for video production. Inspired by Higgsfield.ai, it orchestrates the pre-production pipeline: ideation, character visual sheets management (Soul ID), popcorn storyboarding (6 connected scenes with narrative beats), image prompt compilation (layered engineering), script voiceover narration (strict 10-second duration limits), video motion prompting (Veo, Runway, Kling-optimized), and master project export.
+**The free, open-source Higgsfield alternative for AI video pre-production — no GPU, no subscription.**
 
-## 🚀 Key Features
-
-*   **Supercomputer AI Copilot Sidebar:** Persistent slide-out assistant aware of your project settings, cast lists, and storyboard timelines to help brainstorm scene settings or draft pacing cues.
-*   **Soul ID Character Studio:** Design consistent visual profiles and mention aliases (e.g., `@skeleton`) that automatically inject into all scene prompt assemblies.
-*   **Popcorn Storyboard (6 Scenes):** Horizontal visual timelines mapped to Hook, Setup, Rising Action, Climax, Resolution, and Ending beats.
-*   **Modular Image Prompt Studio:** Interactive visual knobs for focal lengths, camera angles, lighting temperature, styles, negative filters, and batch generation.
-*   **Cinema Studio Controls:** Virtual lens selector (8mm to 200mm), apertures dials (f/1.4 - f/22), and volumetric atmosphere triggers.
-*   **Multi-Platform Video Prompting:** Auto-drafts customized motion prompts tailored for Google Veo 3.0, Runway Gen-3, and Kling AI in parallel.
-*   **Local-First Architecture:** Persistent storage using IndexedDB (via Dexie.js). No external servers required. Supports full database backups import/export.
+Bosonfield is a local-first web studio that directs your AI video workflow end-to-end: ideation, character consistency sheets (Soul ID), 6-scene storyboards, image prompt engineering, scripts, and vision-based video motion prompts. It does **not** render images or videos itself—it uses a single free LLM API key for planning, prompting, and vision analysis while letting you generate frames and clips in whatever free or paid tools you already use.
 
 ---
 
-## 🛠️ Architecture & Tech Stack
+## How It Works
 
-*   **Framework:** React 19 + TypeScript + Vite 6
-*   **State Management:** Zustand 5 (granular stores)
-*   **Database:** IndexedDB (via Dexie.js)
-*   **Routing:** React Router v7 (SPA HashRouter)
-*   **Styling:** Custom CSS Variables + Reset + Animations
-*   **Icons:** Lucide React
-*   **Animations:** Framer Motion 12
-*   **Markdown:** React Markdown (for Copilot responses)
+1. **Connect one LLM key** — Plug in a free API key (Gemini via Google AI Studio, OpenRouter, or local Ollama / any OpenAI-compatible endpoint) in Settings. Used only for prompt, script, and vision generation.
+2. **Plan your video** — Generate an idea, build a 6-scene storyboard, and compile consistent image prompts.
+3. **Generate frames manually** — Paste the prompts into your favorite free image tool (ChatGPT, Gemini, Flux, etc.).
+4. **Drop the images back in** — Bosonfield inspects each frame with vision to write matching scene scripts and motion prompts tailored for Veo, Kling, and Runway.
+5. **Repeat & export** — Work through all 6 scenes and export your complete pre-production package or `.dsp` project backup.
 
 ---
 
-## 🏁 Get Started
+## Key Features
 
-### 1. Prerequisites
-Make sure you have Node.js (v18+) installed.
+- **Soul ID Character Studio** — Reusable visual character profiles with `@alias` injection for consistent scenes.
+- **6-Beat Storyboard** — Structured Hook → Setup → Rising Action → Climax → Resolution → Ending timeline with drag-and-drop reordering.
+- **Image Prompt Studio** — Layered prompt builder with framing, lighting, style presets, negative prompts, and batch output.
+- **Cinema Studio Controls** — Virtual focal length (8mm–200mm), aperture (`f/1.4`–`f/22`), and atmosphere knobs.
+- **Multi-Platform Video Prompts** — Motion prompts tuned for Google Veo, Runway Gen-3, and Kling AI.
+- **Context-Aware AI Chat Copilot** — Project-aware assistant for brainstorming, pacing, and edits.
+- **Script Decompiler** — Turn rough ideas or scripts into structured visual concepts and storyboards.
+- **Optional Local Kokoro TTS** — Voiceover playback via local Gradio Kokoro TTS with browser `SpeechSynthesis` fallback.
+- **`.dsp` Project Import/Export** — Portable backups (supports both Bosonfield and legacy Director Studio `.dsp` files).
+- **Local-First Storage** — Saved directly in your browser's IndexedDB (Dexie). No accounts, no backend servers, no telemetry.
 
-### 2. Install Dependencies
+---
+
+## Screenshots
+
+![Bosonfield Desktop Dashboard](screenshots/dashboard_desktop.png)
+
+![Bosonfield Storyboard View](screenshots/storyboard_desktop.png)
+
+<p align="center">
+  <img src="screenshots/dashboard_mobile_portrait.png" alt="Bosonfield Mobile Dashboard" width="320" />
+</p>
+
+---
+
+## Tech Stack
+
+- **Frontend:** React 19, TypeScript, Vite 8, React Router 7
+- **State & Storage:** Zustand 5, Dexie (IndexedDB)
+- **UI & Motion:** Framer Motion, Lucide React
+- **Linting:** Oxlint
+
+---
+
+## Getting Started
+
 ```bash
+git clone https://github.com/itslester22/bosonfield.git
+cd bosonfield
 npm install
-```
-
-### 3. Run Development Server
-```bash
 npm run dev
 ```
-Open [http://localhost:5173](http://localhost:5173) in your browser.
 
-### 4. Build for Production
-```bash
-npm run build
-```
+Open the local URL shown in your terminal, then go to **Settings** and add your API key (Gemini's free OpenAI-compatible endpoint, OpenRouter, or local Ollama).
 
----
+> **CORS note:** The Vite dev server includes a built-in `/api/proxy` middleware. In production builds, the browser calls provider APIs directly—Gemini's OpenAI-compatible endpoint and OpenRouter work out of the box, while local Ollama requires setting `OLLAMA_ORIGINS` to allow your origin.
 
-## 🧪 Testing & Verification
+### Scripts
 
-To verify that the code compiles cleanly and builds without errors, run:
-```bash
-npm run build
-```
-
-### End-to-End browser-based testing (Playwright)
-To execute browser E2E flows (available via Playwright MCF), check the `.playwright-mcp` directory instructions.
+- `npm run dev` — Start the Vite dev server
+- `npm run build` — Type-check (`tsc -b`) and build for production into `dist/`
+- `npm run lint` — Run Oxlint
+- `npm run preview` — Preview the production build locally
 
 ---
 
-## 📂 Project Directory Structure
+*Not affiliated with or endorsed by Higgsfield AI.*
 
-```text
-src/
-├── main.tsx             # Main entry point (loads design system)
-├── App.tsx              # Router schema & startup syncs
-├── api/                 # AI client (chat, streaming, structured pipelines)
-│   ├── client.ts
-│   └── prompts/         # Structured pipeline system prompts
-├── components/          # Reusable layout and common components
-│   ├── layout/          # AppShell, Collapsible Sidebar, Header, CommandPalette, StatusBar
-│   ├── common/          # Button, Input, TextArea, Select, Card, Modal, Badge, Chip, CopyButton, LoadingSpinner
-│   ├── ai/              # AI Chat sidebar
-│   └── pages/           # Pages (Dashboard, Ideas, Characters, Storyboard, Prompts, scripts, Settings)
-├── db/                  # IndexedDB Dexie tables & seeds
-├── store/               # Granular Zustand stores
-├── utils/               # Prompts assembler, markdown export helper
-├── types/               # Type definitions
-└── styles/              # Design tokens, reset, typography, animations
-```
+## License
+
+This project is licensed under the [MIT License](./LICENSE).

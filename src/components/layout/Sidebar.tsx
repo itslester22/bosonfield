@@ -155,7 +155,7 @@ export const Sidebar: React.FC = () => {
         </div>
         {!sidebarCollapsed && (
           <span style={{ fontWeight: 700, fontSize: '15px', color: 'var(--text-primary)', whiteSpace: 'nowrap' }}>
-            Director Studio
+            Bosonfield
           </span>
         )}
       </div>

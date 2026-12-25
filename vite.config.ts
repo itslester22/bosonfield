@@ -17,7 +17,7 @@ export default defineConfig({
           req.on('data', (chunk: Buffer) => { body += chunk.toString() })
           req.on('end', () => {
             // Path format: /api/proxy/<protocol>/<host><rest>
-            // e.g. /api/proxy/http/192.168.254.108:20128/v1/chat/completions
+            // e.g. /api/proxy/http/localhost:20128/v1/chat/completions
             // req.url is relative to the mount point, so it's /<protocol>/<host><rest>
             const rawPath = req.url || '/'
             const match = rawPath.match(/^\/(https?)\/([\w\.\-:]+)(\/.*)?$/)
