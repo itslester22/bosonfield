@@ -11,6 +11,7 @@ import {
   Download,
   Film,
   KeyRound,
+  Layers,
   Play,
   Plus,
   RefreshCw,
@@ -41,6 +42,7 @@ import { NEGATIVE_PROMPT_MODULES } from '../data/negativePrompts';
 import { aiClient } from '../api/client';
 import {
   assembleImagePrompt,
+  computeImageInputSignature as buildImageInputSignature,
   formatCamera,
   formatCharacterSnippets,
   formatLighting,
@@ -62,6 +64,7 @@ import { AnimaticModal } from '../components/studio/AnimaticModal';
 import { ProjectSettingsModal } from '../components/studio/ProjectSettingsModal';
 import { SceneCastBar } from '../components/studio/SceneCastBar';
 import { Step3ScriptVoice } from '../components/studio/Step3ScriptVoice';
+import { StoryBuilderModal } from '../components/studio/StoryBuilderModal';
 import { VideoFramePickerModal } from '../components/studio/VideoFramePickerModal';
 
 export type StudioStep = 1 | 2 | 3 | 4;
@@ -124,11 +127,14 @@ export const SceneStudioPage: React.FC<SceneStudioPageProps> = ({
   const [rigOpen, setRigOpen] = useState(openRigByDefault);
   const [animaticOpen, setAnimaticOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [storyBuilderState, setStoryBuilderState] = useState<{
+    open: boolean;
+    phase: 'setup' | 'deck';
+  }>({ open: false, phase: 'setup' });
   const [videoFramePreviewOpen, setVideoFramePreviewOpen] = useState(false);
   const [deleteSceneTarget, setDeleteSceneTarget] = useState<Scene | null>(null);
 
   // Loading & Batch states
-  const [isGeneratingStory, setIsGeneratingStory] = useState(false);
   const [isCheckingContinuity, setIsCheckingContinuity] = useState(false);
   const [continuityReport, setContinuityReport] = useState<string | null>(null);
 
@@ -454,19 +460,12 @@ export const SceneStudioPage: React.FC<SceneStudioPageProps> = ({
   };
 
   const computeImageInputSignature = (targetScene: Scene, charIds: string[]) =>
-    JSON.stringify({
-      charIds: [...charIds].sort(),
-      description: targetScene.description?.trim() || '',
-      setting: targetScene.setting?.trim() || '',
-      action: targetScene.action?.trim() || '',
+    buildImageInputSignature({
+      scene: targetScene,
+      charIds,
       styleId,
       moodId,
-      modifiers: [...selectedModifiers].sort(),
-      shotType: targetScene.camera.shotType,
-      angle: targetScene.camera.angle,
-      focalLength: targetScene.camera.lens?.focalLength ?? 35,
-      lightSetup: targetScene.lighting.setup,
-      lightTemp: targetScene.lighting.temperature ?? 5000,
+      modifiers: selectedModifiers,
       aspectRatio: activeProject.aspectRatio || '9:16',
     });
 
@@ -531,45 +530,14 @@ export const SceneStudioPage: React.FC<SceneStudioPageProps> = ({
       .flatMap((key) => (NEGATIVE_PROMPT_MODULES as Record<string, string[]>)[key] || [])
       .join(', ');
 
-  // ── Step 1 Actions ──
-  const handleAutoOutline = async () => {
-    const concept = activeProject.description?.trim() || activeProject.name;
-    setIsGeneratingStory(true);
-    const toastId = toast.loading('Outlining storyboard scenes…');
-    try {
-      const charSnippet = formatCharacterSnippets(projectChars);
-      const charImgs = projectChars.flatMap((c) => c.referenceImages || []).slice(0, 3);
-      const idea = activeProject.idea || {
-        title: activeProject.name,
-        concept,
-        hookLine: concept.slice(0, 120),
-        hookScore: 8,
-        targetEmotion: activeProject.theme,
-        scenes_preview: scenes.map((s) => s.title),
-      };
-      const generated = await aiClient.generateStoryboard(idea, charSnippet, charImgs);
-      const merged = scenes.map((s, idx) => {
-        const inc = generated.find((g) => g.sceneNumber === idx + 1) || {};
-        return {
-          ...s,
-          title: inc.title || s.title,
-          description: inc.description || s.description,
-          setting: inc.setting || s.setting,
-          action: inc.action || s.action,
-          mood: inc.mood || s.mood,
-          camera: { ...s.camera, ...(inc.camera || {}) },
-          lighting: { ...s.lighting, ...(inc.lighting || {}) },
-        };
-      });
-      await updateProject(activeProject.id, { scenes: merged, idea }, { immediate: true });
-      toast.success('Storyboard outlined!', { id: toastId });
-    } catch (err: any) {
-      toast.error(err.message || 'Auto-outline failed.', { id: toastId });
-    } finally {
-      setIsGeneratingStory(false);
-    }
-  };
+  const allScenesBlank = scenes.every(
+    (s) => !s.description?.trim() && !s.setting?.trim() && !s.action?.trim()
+  );
+  const anySceneHasImagePrompt = scenes.some((s) =>
+    Boolean(s.imagePrompt?.assembledPrompt?.trim())
+  );
 
+  // ── Step 1 Actions ──
   const handleCheckContinuity = async () => {
     setIsCheckingContinuity(true);
     setContinuityReport(null);
@@ -1108,17 +1076,59 @@ export const SceneStudioPage: React.FC<SceneStudioPageProps> = ({
       {/* ════════════ STEP 1: STORY & CINEMA RIG ════════════ */}
       {activeStep === 1 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          {allScenesBlank && (
+            <div
+              className="bf-panel"
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '12px',
+                borderColor: 'var(--border-accent)',
+                background:
+                  'radial-gradient(circle at 92% 20%, rgba(232,155,60,0.14), transparent 55%), var(--bg-elevated)',
+              }}
+            >
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', minWidth: '220px', flex: 1 }}>
+                <strong style={{ fontSize: '13.5px', color: 'var(--text-primary)' }}>
+                  Write your story once — fill every scene automatically
+                </strong>
+                <span style={{ fontSize: '12.5px', color: 'var(--text-secondary)' }}>
+                  Pick 2–12 scenes, drop in your idea, and get copy-ready image prompts for every beat in one pass.
+                </span>
+              </div>
+              <Button
+                variant="primary"
+                size="sm"
+                icon={<Wand2 size={13} />}
+                onClick={() => setStoryBuilderState({ open: true, phase: 'setup' })}
+              >
+                Open Story Builder
+              </Button>
+            </div>
+          )}
+
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', justifyContent: 'space-between' }}>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
               <Button
-                variant="secondary"
+                variant="primary"
                 size="sm"
-                icon={isGeneratingStory ? <RefreshCw size={13} /> : <Sparkles size={13} />}
-                onClick={handleAutoOutline}
-                disabled={isGeneratingStory}
+                icon={<Wand2 size={13} />}
+                onClick={() => setStoryBuilderState({ open: true, phase: 'setup' })}
               >
-                {isGeneratingStory ? 'Outlining…' : 'Auto-Outline All Scenes'}
+                Story Builder (1-Prompt)
               </Button>
+              {anySceneHasImagePrompt && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={<Layers size={13} />}
+                  onClick={() => setStoryBuilderState({ open: true, phase: 'deck' })}
+                >
+                  Quick Copy Deck
+                </Button>
+              )}
               <Button
                 variant="ghost"
                 size="sm"
@@ -1456,9 +1466,13 @@ export const SceneStudioPage: React.FC<SceneStudioPageProps> = ({
             <div className="bf-panel" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               {!scene.description?.trim() && !scene.setting?.trim() && !scene.action?.trim() && (
                 <div className="bf-banner" style={{ padding: '8px 11px', fontSize: '12.5px' }}>
-                  <span>Scene story is still empty — fill Step 1 or run Auto-Outline for richer prompts.</span>
-                  <Button variant="secondary" size="sm" onClick={() => setActiveStep(1)}>
-                    Go to Step 1
+                  <span>Scene story is still empty — fill Step 1 or run Story Builder for richer prompts.</span>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setStoryBuilderState({ open: true, phase: 'setup' })}
+                  >
+                    Story Builder
                   </Button>
                 </div>
               )}
@@ -1652,6 +1666,17 @@ export const SceneStudioPage: React.FC<SceneStudioPageProps> = ({
                 ) : (
                   <Button variant="ghost" size="sm" onClick={handleBatchImagePrompts} style={{ border: '1px solid var(--border-default)' }}>
                     Batch Missing
+                  </Button>
+                )}
+                {anySceneHasImagePrompt && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    icon={<Layers size={13} />}
+                    onClick={() => setStoryBuilderState({ open: true, phase: 'deck' })}
+                    style={{ border: '1px solid var(--border-default)', color: 'var(--accent-primary)' }}
+                  >
+                    Quick Copy Deck
                   </Button>
                 )}
               </div>
@@ -2436,6 +2461,20 @@ export const SceneStudioPage: React.FC<SceneStudioPageProps> = ({
           toast.success(
             `Set Scene ${framePickerState.targetSceneNum} frame from Scene ${framePickerState.sourceSceneNum} (${time.toFixed(2)}s).`
           );
+        }}
+      />
+
+      <StoryBuilderModal
+        isOpen={storyBuilderState.open}
+        initialPhase={storyBuilderState.phase}
+        project={activeProject}
+        allCharacters={characters}
+        onClose={() => setStoryBuilderState((prev) => ({ ...prev, open: false }))}
+        onUpdateProject={updateProject}
+        onUpdateScene={updateScene}
+        onOpenScene={(idx, step) => {
+          setActiveSceneIndex(idx);
+          setActiveStep(step);
         }}
       />
 

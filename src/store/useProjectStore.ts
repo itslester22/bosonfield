@@ -12,7 +12,10 @@ interface ProjectState {
   loadProjectById: (id: string) => Promise<Project | null>;
   setActiveProject: (project: Project | null) => void;
   addProject: (
-    projectData: Omit<Project, 'id' | 'createdAt' | 'updatedAt' | 'scenes' | 'idea' | 'status'>
+    projectData: Omit<Project, 'id' | 'createdAt' | 'updatedAt' | 'scenes' | 'idea' | 'status'> & {
+      sceneCount?: number;
+      sceneDuration?: number;
+    }
   ) => Promise<string>;
   updateProject: (id: string, updates: Partial<Project>, options?: { immediate?: boolean }) => Promise<void>;
   deleteProject: (id: string) => Promise<void>;
@@ -26,11 +29,10 @@ interface ProjectState {
   addScene: (projectId: string, afterSceneId?: string) => Promise<Scene | null>;
   deleteScene: (projectId: string, sceneId: string) => Promise<void>;
   reorderScenes: (projectId: string, scenes: Scene[]) => Promise<void>;
-  createDefaultScenes: (projectId: string) => Scene[];
+  createDefaultScenes: (projectId: string, count?: number, duration?: number) => Scene[];
   flushPendingSaves: () => Promise<void>;
 }
 
-const STORY_BEATS: StoryBeat[] = ['hook', 'setup', 'rising_action', 'climax', 'resolution', 'ending'];
 const STORY_BEAT_LABELS: Record<string, string> = {
   hook: 'Hook',
   setup: 'Setup',
@@ -40,11 +42,34 @@ const STORY_BEAT_LABELS: Record<string, string> = {
   ending: 'Ending',
 };
 
+export function buildBeatSequence(count: number): StoryBeat[] {
+  const n = Math.min(12, Math.max(2, Math.round(count || 6)));
+  if (n === 2) return ['hook', 'ending'];
+  if (n === 3) return ['hook', 'climax', 'ending'];
+  if (n === 4) return ['hook', 'rising_action', 'climax', 'ending'];
+  if (n === 5) return ['hook', 'setup', 'rising_action', 'climax', 'ending'];
+  if (n === 6) return ['hook', 'setup', 'rising_action', 'climax', 'resolution', 'ending'];
+  const extraRising = n - 5;
+  return [
+    'hook',
+    'setup',
+    ...Array.from({ length: extraRising }, () => 'rising_action' as StoryBeat),
+    'climax',
+    'resolution',
+    'ending',
+  ];
+}
+
 const pendingTimers = new Map<string, ReturnType<typeof setTimeout>>();
 const pendingProjects = new Map<string, Project>();
 
-function makeBlankScene(projectId: string, sceneNumber: number, beat: StoryBeat | string): Scene {
-  const label = STORY_BEAT_LABELS[beat] || 'Beat';
+export function createBlankSceneForProject(
+  projectId: string,
+  sceneNumber: number,
+  beat: StoryBeat | string,
+  duration = 10
+): Scene {
+  const label = STORY_BEAT_LABELS[beat] || `Scene ${sceneNumber}`;
   return {
     id: `scene_${Date.now()}_${sceneNumber}_${Math.random().toString(36).substring(2, 6)}`,
     projectId,
@@ -55,7 +80,7 @@ function makeBlankScene(projectId: string, sceneNumber: number, beat: StoryBeat 
     setting: '',
     action: '',
     mood: '',
-    duration: 10,
+    duration,
     imagePrompt: null,
     videoPrompt: null,
     script: null,
@@ -178,17 +203,19 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     set({ activeProject: project });
   },
 
-  createDefaultScenes: (projectId: string): Scene[] => {
-    return STORY_BEATS.map((beat, idx) => makeBlankScene(projectId, idx + 1, beat));
+  createDefaultScenes: (projectId: string, count = 6, duration = 10): Scene[] => {
+    const beats = buildBeatSequence(count);
+    return beats.map((beat, idx) => createBlankSceneForProject(projectId, idx + 1, beat, duration));
   },
 
   addProject: async (projectData) => {
+    const { sceneCount, sceneDuration, ...restProjectData } = projectData;
     const id = `proj_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     const now = new Date();
-    const scenes = get().createDefaultScenes(id);
+    const scenes = get().createDefaultScenes(id, sceneCount ?? 6, sceneDuration ?? 10);
 
     const newProject: Project = {
-      ...projectData,
+      ...restProjectData,
       id,
       idea: null,
       scenes,
@@ -318,7 +345,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       (await db.projects.get(projectId));
     if (!project) return null;
 
-    const newScene = makeBlankScene(projectId, project.scenes.length + 1, 'rising_action');
+    const newScene = createBlankSceneForProject(projectId, project.scenes.length + 1, 'rising_action');
     newScene.title = `Scene ${project.scenes.length + 1}`;
 
     const nextScenes = [...project.scenes];

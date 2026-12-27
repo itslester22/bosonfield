@@ -192,3 +192,29 @@ export function assembleImagePrompt(config: PromptAssemblyConfig): string {
 
   return basePrompt;
 }
+
+export function computeImageInputSignature(params: {
+  scene: Pick<Scene, 'description' | 'setting' | 'action' | 'camera' | 'lighting'>;
+  charIds: string[];
+  styleId: string;
+  moodId: string;
+  modifiers: string[];
+  aspectRatio: string;
+}): string {
+  const { scene, charIds, styleId, moodId, modifiers, aspectRatio } = params;
+  return JSON.stringify({
+    charIds: [...charIds].sort(),
+    description: scene.description?.trim() || '',
+    setting: scene.setting?.trim() || '',
+    action: scene.action?.trim() || '',
+    styleId,
+    moodId,
+    modifiers: [...modifiers].sort(),
+    shotType: scene.camera.shotType,
+    angle: scene.camera.angle,
+    focalLength: scene.camera.lens?.focalLength ?? 35,
+    lightSetup: scene.lighting.setup,
+    lightTemp: scene.lighting.temperature ?? 5000,
+    aspectRatio: aspectRatio || '9:16',
+  });
+}

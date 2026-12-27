@@ -390,19 +390,35 @@ Provide 3 diverse ideas following the specified format.
   async generateStoryboard(
     idea: Idea,
     characterSnippet?: string,
-    characterImages?: string[]
+    characterImages?: string[],
+    options?: {
+      sceneCount?: number;
+      sceneDuration?: number;
+      visualStyle?: string;
+      aspectRatio?: string;
+      customPrompt?: string;
+      signal?: AbortSignal;
+    }
   ): Promise<Partial<Scene>[]> {
+    const rawCount = options?.sceneCount ?? 6;
+    const sceneCount = Math.min(12, Math.max(2, Math.round(rawCount)));
+    const sceneDuration = options?.sceneDuration ?? 10;
+
     const promptText = `
-Generate a 6-scene storyboard breakdown based on this video concept:
+Generate a ${sceneCount}-scene storyboard breakdown based on this story concept:
+${options?.customPrompt ? `User Story Prompt (PRIMARY SOURCE):\n${options.customPrompt}\n` : ''}
 Title: ${idea.title}
 Concept: ${idea.concept}
 Hook line: ${idea.hookLine}
 Target Emotion: ${idea.targetEmotion}
-Scenes preview: ${idea.scenes_preview.join(' -> ')}
+${options?.visualStyle ? `Visual Style: ${options.visualStyle}` : ''}
+${options?.aspectRatio ? `Aspect Ratio: ${options.aspectRatio}` : ''}
+Target Duration per Scene: ${sceneDuration} seconds
+${idea.scenes_preview?.length ? `Reference Beats: ${idea.scenes_preview.join(' -> ')}` : ''}
 
-${characterSnippet ? `Characters: ${characterSnippet}` : ''}
+${characterSnippet ? `MANDATORY CHARACTER(S) — KEEP CONSISTENT ACROSS SCENES (USE THEIR @alias AND EXACT OUTFIT/TRAITS):\n${characterSnippet}` : ''}
 
-Return exactly 6 scenes matching the Hook -> Setup -> Rising Action -> Climax -> Resolution -> Ending arc.
+CRITICAL: Return EXACTLY ${sceneCount} scenes numbered 1 through ${sceneCount} in the "scenes" JSON array. Set "duration": ${sceneDuration} on every scene. Scale the story arc cleanly from hook (Scene 1) to ending (Scene ${sceneCount}).
 `;
 
     const userContent = this.buildUserContent(promptText, characterImages);
@@ -412,11 +428,12 @@ Return exactly 6 scenes matching the Hook -> Setup -> Rising Action -> Climax ->
         { role: 'user', content: userContent },
       ],
       undefined,
-      16384
+      16384,
+      options?.signal
     );
 
     const result = extractJSON(responseText);
-    return result.scenes || [];
+    return Array.isArray(result.scenes) ? result.scenes : [];
   }
 
   async generateImagePrompt(params: {
@@ -654,16 +671,18 @@ Always output raw JSON only:
   async decompileScriptToStoryboard(params: {
     scriptText: string;
     characterSnippet?: string;
+    sceneCount?: number;
   }): Promise<Partial<Scene>[]> {
+    const sceneCount = Math.min(12, Math.max(2, Math.round(params.sceneCount ?? 6)));
     const promptMessage = `
 Analyze the following video script:
 ---
 ${params.scriptText}
 ---
 
-${params.characterSnippet ? `Incorporate these characters: ${params.characterSnippet}` : ''}
+${params.characterSnippet ? `MANDATORY CHARACTER(S) — INCORPORATE CONSISTENTLY:\n${params.characterSnippet}` : ''}
 
-Decompile and map this script directly into exactly 6 cinematic storyboard scenes (hook, setup, rising_action, climax, resolution, ending).
+Decompile and map this script directly into EXACTLY ${sceneCount} cinematic storyboard scenes numbered 1 through ${sceneCount}, scaling the story arc cleanly from hook (Scene 1) to ending (Scene ${sceneCount}).
 
 Always output raw JSON only:
 {
@@ -672,6 +691,7 @@ Always output raw JSON only:
       "sceneNumber": 1,
       "title": "Scene Title",
       "storyBeat": "hook",
+      "duration": 10,
       "description": "Short overall description",
       "setting": "Specific environment details",
       "action": "Detailed action in this scene",
@@ -692,7 +712,7 @@ Always output raw JSON only:
       16384
     );
     const result = extractJSON(responseText);
-    return result.scenes || [];
+    return Array.isArray(result.scenes) ? result.scenes : [];
   }
 
   async analyzeCharacterImage(imageBase64: string): Promise<any> {

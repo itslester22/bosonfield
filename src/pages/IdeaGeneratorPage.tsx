@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { KeyRound, Play, RefreshCw, Sparkles, Star, UserCheck } from 'lucide-react';
 import { toast } from 'sonner';
-import { useProjectStore } from '../store/useProjectStore';
+import { buildBeatSequence, createBlankSceneForProject, useProjectStore } from '../store/useProjectStore';
 import { useCharacterStore } from '../store/useCharacterStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useUIStore } from '../store/useUIStore';
@@ -30,6 +30,7 @@ export const IdeaGeneratorPage: React.FC = () => {
   const [selectedPlatform, setSelectedPlatform] = useState('youtube_shorts');
   const [selectedAudience, setSelectedAudience] = useState('General audience');
   const [selectedCharIds, setSelectedCharIds] = useState<string[]>([]);
+  const [sceneCount, setSceneCount] = useState(6);
   const [trendKeywords, setTrendKeywords] = useState('');
 
   const [decompileScriptText, setDecompileScriptText] = useState('');
@@ -150,12 +151,13 @@ export const IdeaGeneratorPage: React.FC = () => {
       aspectRatio: selectedPlatform === 'youtube' ? '16:9' : '9:16',
       characterIds: selectedCharIds,
       tags: [selectedPlatform, selectedCategory],
+      sceneCount,
     });
     return loadProjectById(newId);
   };
 
   const handleUseIdea = async (idea: Idea) => {
-    const toastId = toast.loading('Building 6-scene storyboard…');
+    const toastId = toast.loading(`Building ${sceneCount}-scene storyboard…`);
     try {
       const target = await ensureProject(idea.title, idea.concept);
       if (!target) throw new Error('Could not initialize project.');
@@ -163,19 +165,32 @@ export const IdeaGeneratorPage: React.FC = () => {
       const projectChars = characters.filter((c) => (target.characterIds || selectedCharIds).includes(c.id));
       const charSnippet = formatCharacterSnippets(projectChars);
       const charImgs = projectChars.flatMap((c) => c.referenceImages || []).slice(0, 3);
+      const beats = buildBeatSequence(sceneCount);
 
-      const generatedScenes = await aiClient.generateStoryboard(idea, charSnippet, charImgs);
-      const finalScenes: Scene[] = target.scenes.map((s, idx) => {
-        const incoming = generatedScenes.find((gs) => gs.sceneNumber === idx + 1) || {};
+      const generatedScenes = await aiClient.generateStoryboard(idea, charSnippet, charImgs, {
+        sceneCount,
+        aspectRatio: target.aspectRatio || (selectedPlatform === 'youtube' ? '16:9' : '9:16'),
+      });
+      const finalScenes: Scene[] = Array.from({ length: sceneCount }, (_, idx) => {
+        const sceneNum = idx + 1;
+        const base =
+          target.scenes[idx] ||
+          createBlankSceneForProject(target.id, sceneNum, beats[idx] || 'rising_action', 10);
+        const incoming =
+          generatedScenes.find((gs) => Number(gs.sceneNumber) === sceneNum) ||
+          generatedScenes[idx] ||
+          {};
         return {
-          ...s,
-          title: incoming.title || s.title,
+          ...base,
+          sceneNumber: sceneNum,
+          storyBeat: incoming.storyBeat || beats[idx] || base.storyBeat,
+          title: incoming.title || base.title,
           description: incoming.description || '',
           setting: incoming.setting || '',
           action: incoming.action || '',
           mood: incoming.mood || '',
-          camera: { ...s.camera, ...(incoming.camera || {}) },
-          lighting: { ...s.lighting, ...(incoming.lighting || {}) },
+          camera: { ...base.camera, ...(incoming.camera || {}) },
+          lighting: { ...base.lighting, ...(incoming.lighting || {}) },
         };
       });
 
@@ -206,26 +221,37 @@ export const IdeaGeneratorPage: React.FC = () => {
 
     try {
       if (decompileMode === 'decompile_storyboard') {
-        const toastId = toast.loading('Mapping script directly into 6 scenes…');
+        const toastId = toast.loading(`Mapping script directly into ${sceneCount} scenes…`);
         const target = await ensureProject('Decompiled Script', decompileScriptText.slice(0, 200));
         if (!target) throw new Error('Could not initialize project.');
 
+        const beats = buildBeatSequence(sceneCount);
         const generatedScenes = await aiClient.decompileScriptToStoryboard({
           scriptText: decompileScriptText,
           characterSnippet: multiCharDesc,
+          sceneCount,
         });
 
-        const finalScenes: Scene[] = target.scenes.map((s, idx) => {
-          const incoming = generatedScenes.find((gs) => gs.sceneNumber === idx + 1) || {};
+        const finalScenes: Scene[] = Array.from({ length: sceneCount }, (_, idx) => {
+          const sceneNum = idx + 1;
+          const base =
+            target.scenes[idx] ||
+            createBlankSceneForProject(target.id, sceneNum, beats[idx] || 'rising_action', 10);
+          const incoming =
+            generatedScenes.find((gs) => Number(gs.sceneNumber) === sceneNum) ||
+            generatedScenes[idx] ||
+            {};
           return {
-            ...s,
-            title: incoming.title || s.title,
+            ...base,
+            sceneNumber: sceneNum,
+            storyBeat: incoming.storyBeat || beats[idx] || base.storyBeat,
+            title: incoming.title || base.title,
             description: incoming.description || '',
             setting: incoming.setting || '',
             action: incoming.action || '',
             mood: incoming.mood || '',
-            camera: { ...s.camera, ...(incoming.camera || {}) },
-            lighting: { ...s.lighting, ...(incoming.lighting || {}) },
+            camera: { ...base.camera, ...(incoming.camera || {}) },
+            lighting: { ...base.lighting, ...(incoming.lighting || {}) },
           };
         });
 
@@ -267,7 +293,7 @@ export const IdeaGeneratorPage: React.FC = () => {
           Idea & Script Decompiler
         </h2>
         <p style={{ margin: 0, fontSize: '13.5px', color: 'var(--text-secondary)' }}>
-          Generate fresh 6-scene concepts or paste an existing script and jump straight into Scene Studio.
+          Generate fresh {sceneCount}-scene concepts or paste an existing script and jump straight into Scene Studio.
         </p>
       </div>
 
@@ -378,7 +404,7 @@ export const IdeaGeneratorPage: React.FC = () => {
                 <select id="ig-mode" className="bf-select" value={decompileMode} onChange={(e) => setDecompileMode(e.target.value as any)}>
                   <option value="decompile_idea">Extract Visual Concept</option>
                   <option value="decompile_modify">Extract & Re-style</option>
-                  <option value="decompile_storyboard">Map Directly to 6 Scenes</option>
+                  <option value="decompile_storyboard">Map Directly to {sceneCount} Scenes</option>
                 </select>
               </div>
 
@@ -390,6 +416,23 @@ export const IdeaGeneratorPage: React.FC = () => {
               )}
             </>
           )}
+
+          <div>
+            <span className="bf-label">Scenes per Project</span>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+              {[3, 4, 6, 8, 10, 12].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  onClick={() => setSceneCount(n)}
+                  className={`bf-pill font-mono ${sceneCount === n ? 'bf-pill-amber' : ''}`}
+                  style={{ cursor: 'pointer', padding: '5px 10px', fontSize: '12px' }}
+                >
+                  {n}
+                </button>
+              ))}
+            </div>
+          </div>
 
           {/* Multi-character selector */}
           {characters.length > 0 && (
@@ -457,7 +500,7 @@ export const IdeaGeneratorPage: React.FC = () => {
               : activeTab === 'generator'
               ? 'Generate 3 Concepts'
               : decompileMode === 'decompile_storyboard'
-              ? 'Build 6-Scene Project'
+              ? `Build ${sceneCount}-Scene Project`
               : 'Decompile Script'}
           </Button>
         </div>

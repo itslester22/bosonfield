@@ -60,6 +60,7 @@ export const DashboardPage: React.FC = () => {
   const [projDesc, setProjDesc] = useState('');
   const [projPlatform, setProjPlatform] = useState<Platform>('youtube_shorts');
   const [projRatio, setProjRatio] = useState('9:16');
+  const [projSceneCount, setProjSceneCount] = useState(6);
   const [projCategory, setProjCategory] = useState('scifi');
   const [projTheme, setProjTheme] = useState('underdog');
   const [projToneSerious, setProjToneSerious] = useState(60);
@@ -113,11 +114,13 @@ export const DashboardPage: React.FC = () => {
         aspectRatio: projRatio,
         characterIds: selectedCharIds,
         tags: [projPlatform, projCategory],
+        sceneCount: projSceneCount,
       });
       toast.success('Project created.');
       setIsNewModalOpen(false);
       setProjName('');
       setProjDesc('');
+      setProjSceneCount(6);
       setSelectedCharIds([]);
       openProject(id);
     } catch {
@@ -593,6 +596,23 @@ export const DashboardPage: React.FC = () => {
                   </option>
                 ))}
               </select>
+            </div>
+          </div>
+
+          <div>
+            <span className="bf-label">Scenes</span>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+              {[3, 4, 6, 8, 10, 12].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  onClick={() => setProjSceneCount(n)}
+                  className={`bf-pill font-mono ${projSceneCount === n ? 'bf-pill-amber' : ''}`}
+                  style={{ cursor: 'pointer', padding: '5px 11px', fontSize: '12px' }}
+                >
+                  {n} scenes
+                </button>
+              ))}
             </div>
           </div>
 
