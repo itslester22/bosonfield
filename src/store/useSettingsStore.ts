@@ -2,67 +2,125 @@ import { create } from 'zustand';
 import { AppSettings, ApiProvider } from '../types/settings';
 import { db, DEFAULT_SETTINGS } from '../db/database';
 
+export type ConnectionStatus = 'idle' | 'ready' | 'ok' | 'fail';
+
 interface SettingsState {
   settings: AppSettings;
   isLoading: boolean;
+  connectionStatus: ConnectionStatus;
+  connectionError: string | null;
+  lastTestedAt: number | null;
   loadSettings: () => Promise<void>;
   updateSettings: (updater: (prev: AppSettings) => AppSettings) => Promise<void>;
   getActiveProvider: () => ApiProvider;
+  setConnectionStatus: (status: ConnectionStatus, error?: string | null) => void;
   testConnection: () => Promise<{ success: boolean; model: string; error?: string }>;
 }
 
 function getProxyUrl(baseUrl: string): string {
   const isDev = import.meta.env.DEV;
+  const cleanUrl = baseUrl.trim().replace(/\/+$/, '');
   if (!isDev) {
-    return `${baseUrl}/chat/completions`;
+    return `${cleanUrl}/chat/completions`;
   }
-  
-  const cleanUrl = baseUrl.trim();
-  const match = cleanUrl.match(/^(https?):\/\/([^\/]+)(.*)$/);
+
+  const match = cleanUrl.match(/^(https?):\/\/([^/]+)(.*)$/);
   if (match) {
-    const protocol = match[1];
-    const host = match[2];
-    const rest = match[3];
+    const [, protocol, host, rest] = match;
     return `/api/proxy/${protocol}/${host}${rest}/chat/completions`;
   }
-  
-  return `${baseUrl}/chat/completions`;
+
+  return `${cleanUrl}/chat/completions`;
+}
+
+export function formatNetworkError(err: any, provider: ApiProvider): string {
+  const msg = String(err?.message || 'Network error.');
+  if (/failed to fetch|networkerror|load failed/i.test(msg)) {
+    if (provider.id === 'ollama') {
+      return `Cannot reach Ollama at ${provider.baseUrl}. Ensure Ollama is running and start it with OLLAMA_ORIGINS="*" (CORS required for browser apps).`;
+    }
+    if (provider.id === '9router') {
+      return `Cannot reach 9Router at ${provider.baseUrl}. Start your local proxy or switch to Gemini in Settings.`;
+    }
+    if (!import.meta.env.DEV) {
+      return `Network/CORS blocked calling ${provider.baseUrl} directly from the browser. Verify the endpoint allows browser CORS or run locally via Vite dev server.`;
+    }
+    return `Network error reaching ${provider.baseUrl}. Check your internet connection or endpoint URL.`;
+  }
+  return msg;
+}
+
+function deriveInitialStatus(settings: AppSettings): ConnectionStatus {
+  const provider =
+    settings.api.providers.find((p) => p.id === settings.api.activeProviderId) ||
+    settings.api.providers[0];
+  if (!provider) return 'idle';
+  if (provider.id === 'ollama' || provider.id === '9router') return 'ready';
+  return provider.apiKey?.trim() ? 'ready' : 'idle';
 }
 
 export const useSettingsStore = create<SettingsState>((set, get) => ({
   settings: DEFAULT_SETTINGS,
   isLoading: true,
+  connectionStatus: 'idle',
+  connectionError: null,
+  lastTestedAt: null,
 
   loadSettings: async () => {
     set({ isLoading: true });
     try {
       const data = await db.settings.get('app_settings');
       if (data) {
-        // Merge loaded settings with DEFAULT_SETTINGS to ensure newly introduced provider configs exist
-        const savedSettings = data.value;
-        const mergedProviders = [...DEFAULT_SETTINGS.api.providers];
-        
-        savedSettings.api.providers.forEach((saved: any) => {
-          const idx = mergedProviders.findIndex((p) => p.id === saved.id);
-          if (idx !== -1) {
-            mergedProviders[idx] = saved; // Keep user credentials/settings
-          } else {
+        const savedSettings = data.value as AppSettings;
+        const mergedProviders = DEFAULT_SETTINGS.api.providers.map((def) => {
+          const saved = savedSettings.api?.providers?.find((p) => p.id === def.id);
+          if (!saved) return def;
+          // Preserve user credentials while updating friendly display labels for renamed defaults
+          return {
+            ...def,
+            ...saved,
+            name: def.id === '9router' ? def.name : saved.name || def.name,
+          };
+        });
+
+        savedSettings.api?.providers?.forEach((saved) => {
+          if (!mergedProviders.some((p) => p.id === saved.id)) {
             mergedProviders.push(saved);
           }
         });
 
-        const mergedSettings = {
+        const mergedSettings: AppSettings = {
+          ...DEFAULT_SETTINGS,
           ...savedSettings,
           api: {
+            ...DEFAULT_SETTINGS.api,
             ...savedSettings.api,
             providers: mergedProviders,
-          }
+          },
+          ui: {
+            ...DEFAULT_SETTINGS.ui,
+            ...savedSettings.ui,
+          },
+          defaults: {
+            ...DEFAULT_SETTINGS.defaults,
+            ...savedSettings.defaults,
+          },
         };
 
-        set({ settings: mergedSettings, isLoading: false });
+        set({
+          settings: mergedSettings,
+          isLoading: false,
+          connectionStatus: deriveInitialStatus(mergedSettings),
+          connectionError: null,
+        });
       } else {
         await db.settings.put({ key: 'app_settings', value: DEFAULT_SETTINGS });
-        set({ settings: DEFAULT_SETTINGS, isLoading: false });
+        set({
+          settings: DEFAULT_SETTINGS,
+          isLoading: false,
+          connectionStatus: 'idle',
+          connectionError: null,
+        });
       }
     } catch (error) {
       console.error('Failed to load settings:', error);
@@ -71,8 +129,28 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   },
 
   updateSettings: async (updater) => {
-    const nextSettings = updater(get().settings);
-    set({ settings: nextSettings });
+    const prev = get().settings;
+    const nextSettings = updater(prev);
+    const prevProvider = prev.api.providers.find((p) => p.id === prev.api.activeProviderId);
+    const nextProvider = nextSettings.api.providers.find(
+      (p) => p.id === nextSettings.api.activeProviderId
+    );
+    const providerChanged =
+      prev.api.activeProviderId !== nextSettings.api.activeProviderId ||
+      prevProvider?.apiKey !== nextProvider?.apiKey ||
+      prevProvider?.baseUrl !== nextProvider?.baseUrl ||
+      prevProvider?.model !== nextProvider?.model;
+
+    set({
+      settings: nextSettings,
+      ...(providerChanged
+        ? {
+            connectionStatus: deriveInitialStatus(nextSettings),
+            connectionError: null,
+          }
+        : {}),
+    });
+
     try {
       await db.settings.put({ key: 'app_settings', value: nextSettings });
     } catch (error) {
@@ -86,22 +164,30 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     return provider || providers[0];
   },
 
+  setConnectionStatus: (status, error = null) => {
+    set({
+      connectionStatus: status,
+      connectionError: error,
+      ...(status === 'ok' || status === 'fail' ? { lastTestedAt: Date.now() } : {}),
+    });
+  },
+
   testConnection: async () => {
     const provider = get().getActiveProvider();
-    if (!provider.apiKey && provider.id !== 'ollama') {
-      return { success: false, model: '', error: 'API key is required.' };
+    if (!provider.apiKey && provider.id !== 'ollama' && provider.id !== '9router') {
+      const error = 'API key is required.';
+      set({ connectionStatus: 'fail', connectionError: error, lastTestedAt: Date.now() });
+      return { success: false, model: provider.model, error };
     }
 
     try {
       const headers: Record<string, string> = {
         'Content-Type': 'application/json',
       };
-      
       if (provider.apiKey) {
         headers['Authorization'] = `Bearer ${provider.apiKey}`;
       }
 
-      // Construct request body — explicitly disable streaming for the connection test
       const body = {
         model: provider.model,
         messages: [{ role: 'user', content: 'Say the word pong.' }],
@@ -110,7 +196,6 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         stream: false,
       };
 
-      // Perform request
       const url = getProxyUrl(provider.baseUrl);
       const response = await fetch(url, {
         method: 'POST',
@@ -120,56 +205,45 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
 
       if (!response.ok) {
         const errorText = await response.text();
-        return {
-          success: false,
-          model: provider.model,
-          error: `HTTP ${response.status}: ${errorText || 'Unknown API error'}`,
-        };
+        const error = `HTTP ${response.status}: ${errorText.slice(0, 200) || 'Unknown API error'}`;
+        set({ connectionStatus: 'fail', connectionError: error, lastTestedAt: Date.now() });
+        return { success: false, model: provider.model, error };
       }
 
-      // Read raw text — some providers (9Router, etc.) may stream even when stream:false
       const rawText = await response.text();
-      
-      // Try to parse as plain JSON first
+
       try {
         const resJson = JSON.parse(rawText);
-        const content = resJson.choices?.[0]?.message?.content?.trim();
-        return {
-          success: true,
-          model: resJson.model || provider.model,
-          ...(content ? {} : { error: `Model replied: "${content}"` }),
-        };
+        const model = resJson.model || provider.model;
+        set({ connectionStatus: 'ok', connectionError: null, lastTestedAt: Date.now() });
+        return { success: true, model };
       } catch {
-        // Not plain JSON — try to parse as SSE stream (data: {...})
-        const sseLines = rawText.split('\n').filter((l) => l.startsWith('data:') && !l.includes('[DONE]'));
+        const sseLines = rawText
+          .split('\n')
+          .filter((l) => l.startsWith('data:') && !l.includes('[DONE]'));
         if (sseLines.length > 0) {
           try {
             const firstChunk = JSON.parse(sseLines[0].replace(/^data:\s*/, ''));
             const model = firstChunk.model || provider.model;
+            set({ connectionStatus: 'ok', connectionError: null, lastTestedAt: Date.now() });
             return { success: true, model };
           } catch {
-            // SSE present but can't parse — still a successful connection
+            set({ connectionStatus: 'ok', connectionError: null, lastTestedAt: Date.now() });
             return { success: true, model: provider.model };
           }
         }
-        
-        // Has a response body but it's neither JSON nor SSE — still counts as connected
         if (rawText.trim().length > 0) {
+          set({ connectionStatus: 'ok', connectionError: null, lastTestedAt: Date.now() });
           return { success: true, model: provider.model };
         }
-
-        return {
-          success: false,
-          model: provider.model,
-          error: `Unexpected response format: ${rawText.slice(0, 120)}`,
-        };
+        const error = `Unexpected response format: ${rawText.slice(0, 120)}`;
+        set({ connectionStatus: 'fail', connectionError: error, lastTestedAt: Date.now() });
+        return { success: false, model: provider.model, error };
       }
     } catch (err: any) {
-      return {
-        success: false,
-        model: provider.model,
-        error: err.message || 'Network error.',
-      };
+      const error = formatNetworkError(err, provider);
+      set({ connectionStatus: 'fail', connectionError: error, lastTestedAt: Date.now() });
+      return { success: false, model: provider.model, error };
     }
   },
 }));

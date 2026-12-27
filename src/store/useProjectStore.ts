@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { Project, Idea } from '../types/project';
+import { Project } from '../types/project';
 import { Scene, StoryBeat } from '../types/scene';
 import { db } from '../db/database';
 
@@ -11,30 +11,144 @@ interface ProjectState {
   loadProjects: () => Promise<void>;
   loadProjectById: (id: string) => Promise<Project | null>;
   setActiveProject: (project: Project | null) => void;
-  addProject: (projectData: Omit<Project, 'id' | 'createdAt' | 'updatedAt' | 'scenes' | 'idea' | 'status'>) => Promise<string>;
-  updateProject: (id: string, updates: Partial<Project>) => Promise<void>;
+  addProject: (
+    projectData: Omit<Project, 'id' | 'createdAt' | 'updatedAt' | 'scenes' | 'idea' | 'status'>
+  ) => Promise<string>;
+  updateProject: (id: string, updates: Partial<Project>, options?: { immediate?: boolean }) => Promise<void>;
   deleteProject: (id: string) => Promise<void>;
   duplicateProject: (id: string) => Promise<string>;
-  updateScene: (projectId: string, sceneId: string, updates: Partial<Scene>) => Promise<void>;
+  updateScene: (
+    projectId: string,
+    sceneId: string,
+    updates: Partial<Scene>,
+    options?: { immediate?: boolean }
+  ) => Promise<void>;
+  addScene: (projectId: string, afterSceneId?: string) => Promise<Scene | null>;
+  deleteScene: (projectId: string, sceneId: string) => Promise<void>;
   reorderScenes: (projectId: string, scenes: Scene[]) => Promise<void>;
   createDefaultScenes: (projectId: string) => Scene[];
+  flushPendingSaves: () => Promise<void>;
 }
 
 const STORY_BEATS: StoryBeat[] = ['hook', 'setup', 'rising_action', 'climax', 'resolution', 'ending'];
-const STORY_BEAT_LABELS = ['Hook', 'Setup', 'Rising Action', 'Climax', 'Resolution', 'Ending'];
+const STORY_BEAT_LABELS: Record<string, string> = {
+  hook: 'Hook',
+  setup: 'Setup',
+  rising_action: 'Rising Action',
+  climax: 'Climax',
+  resolution: 'Resolution',
+  ending: 'Ending',
+};
+
+const pendingTimers = new Map<string, ReturnType<typeof setTimeout>>();
+const pendingProjects = new Map<string, Project>();
+
+function makeBlankScene(projectId: string, sceneNumber: number, beat: StoryBeat | string): Scene {
+  const label = STORY_BEAT_LABELS[beat] || 'Beat';
+  return {
+    id: `scene_${Date.now()}_${sceneNumber}_${Math.random().toString(36).substring(2, 6)}`,
+    projectId,
+    sceneNumber,
+    title: label,
+    storyBeat: beat,
+    description: '',
+    setting: '',
+    action: '',
+    mood: '',
+    duration: 10,
+    imagePrompt: null,
+    videoPrompt: null,
+    script: null,
+    camera: {
+      shotType: 'MS',
+      angle: 'eye_level',
+      movement: 'static',
+      movementSpeed: 'medium',
+      lens: {
+        focalLength: 35,
+        aperture: 2.8,
+        type: 'spherical',
+        brand: 'Zeiss',
+      },
+      sensor: 'Super 35',
+    },
+    lighting: {
+      setup: 'natural',
+      temperature: 5000,
+      mood: 'neutral',
+      keyLight: '',
+      fillLight: '',
+      atmosphere: [],
+      colorGrade: 'teal_orange',
+    },
+    generatedImageUrl: null,
+    notes: '',
+  };
+}
+
+function sortProjects(data: Project[]): Project[] {
+  return [...data].sort(
+    (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
+  );
+}
+
+function scheduleSave(project: Project, immediate = false): Promise<void> {
+  pendingProjects.set(project.id, project);
+
+  const existingTimer = pendingTimers.get(project.id);
+  if (existingTimer) {
+    clearTimeout(existingTimer);
+    pendingTimers.delete(project.id);
+  }
+
+  if (immediate) {
+    pendingProjects.delete(project.id);
+    return db.projects.put(project).then(() => undefined);
+  }
+
+  const timer = setTimeout(() => {
+    pendingTimers.delete(project.id);
+    const latest = pendingProjects.get(project.id);
+    if (latest) {
+      pendingProjects.delete(project.id);
+      db.projects.put(latest).catch((err) => console.error('Debounced save failed:', err));
+    }
+  }, 350);
+
+  pendingTimers.set(project.id, timer);
+  return Promise.resolve();
+}
+
+// Flush pending debounced edits when closing tab or switching away
+if (typeof window !== 'undefined') {
+  window.addEventListener('beforeunload', () => {
+    pendingProjects.forEach((project) => {
+      db.projects.put(project).catch(() => {});
+    });
+    pendingProjects.clear();
+  });
+}
 
 export const useProjectStore = create<ProjectState>((set, get) => ({
   projects: [],
   activeProject: null,
   isLoading: false,
 
+  flushPendingSaves: async () => {
+    const entries = Array.from(pendingProjects.entries());
+    pendingProjects.clear();
+    pendingTimers.forEach((timer) => clearTimeout(timer));
+    pendingTimers.clear();
+    await Promise.all(entries.map(([, project]) => db.projects.put(project)));
+  },
+
   loadProjects: async () => {
     set({ isLoading: true });
     try {
       const data = await db.projects.toArray();
-      // Sort by updatedAt descending
-      const sorted = data.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
-      set({ projects: sorted, isLoading: false });
+      // Merge any unflushed in-memory edits so loadProjects never reverts recent keystrokes
+      const merged = data.map((p) => pendingProjects.get(p.id) || p);
+      set({ projects: sortProjects(merged), isLoading: false });
     } catch (error) {
       console.error('Failed to load projects:', error);
       set({ isLoading: false });
@@ -43,6 +157,11 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
 
   loadProjectById: async (id) => {
     try {
+      const pending = pendingProjects.get(id);
+      if (pending) {
+        set({ activeProject: pending });
+        return pending;
+      }
       const project = await db.projects.get(id);
       if (project) {
         set({ activeProject: project });
@@ -60,45 +179,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   },
 
   createDefaultScenes: (projectId: string): Scene[] => {
-    return STORY_BEATS.map((beat, idx) => ({
-      id: `scene_${Date.now()}_${idx}_${Math.random().toString(36).substring(2, 5)}`,
-      projectId,
-      sceneNumber: idx + 1,
-      title: `Scene ${idx + 1}: ${STORY_BEAT_LABELS[idx]}`,
-      storyBeat: beat,
-      description: '',
-      setting: '',
-      action: '',
-      mood: '',
-      duration: 10,
-      imagePrompt: null,
-      videoPrompt: null,
-      script: null,
-      camera: {
-        shotType: 'MS',
-        angle: 'eye_level',
-        movement: 'static',
-        movementSpeed: 'medium',
-        lens: {
-          focalLength: 35,
-          aperture: 2.8,
-          type: 'spherical',
-          brand: 'Zeiss',
-        },
-        sensor: 'Super 35',
-      },
-      lighting: {
-        setup: 'natural',
-        temperature: 5000,
-        mood: 'neutral',
-        keyLight: '',
-        fillLight: '',
-        atmosphere: [],
-        colorGrade: 'teal_orange',
-      },
-      generatedImageUrl: null,
-      notes: '',
-    }));
+    return STORY_BEATS.map((beat, idx) => makeBlankScene(projectId, idx + 1, beat));
   },
 
   addProject: async (projectData) => {
@@ -117,95 +198,168 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     };
 
     await db.projects.put(newProject);
-    await get().loadProjects();
+    set((state) => ({
+      projects: sortProjects([newProject, ...state.projects]),
+      activeProject: newProject,
+    }));
     return id;
   },
 
-  updateProject: async (id, updates) => {
-    const project = await db.projects.get(id);
-    if (!project) return;
+  updateProject: async (id, updates, options) => {
+    const state = get();
+    let base =
+      pendingProjects.get(id) ||
+      (state.activeProject?.id === id ? state.activeProject : null) ||
+      state.projects.find((p) => p.id === id) ||
+      null;
+
+    if (!base) {
+      base = (await db.projects.get(id)) || null;
+    }
+    if (!base) return;
 
     const updatedProject: Project = {
-      ...project,
+      ...base,
       ...updates,
       updatedAt: new Date(),
     };
 
-    await db.projects.put(updatedProject);
-    
-    // Update active project if it matches
-    const active = get().activeProject;
-    if (active && active.id === id) {
-      set({ activeProject: updatedProject });
-    }
+    set((curr) => ({
+      activeProject: curr.activeProject?.id === id ? updatedProject : curr.activeProject,
+      projects: sortProjects(curr.projects.map((p) => (p.id === id ? updatedProject : p))),
+    }));
 
-    await get().loadProjects();
+    await scheduleSave(updatedProject, options?.immediate ?? false);
   },
 
   deleteProject: async (id) => {
-    await db.projects.delete(id);
-    
-    const active = get().activeProject;
-    if (active && active.id === id) {
-      set({ activeProject: null });
+    const timer = pendingTimers.get(id);
+    if (timer) {
+      clearTimeout(timer);
+      pendingTimers.delete(id);
     }
-    
-    await get().loadProjects();
+    pendingProjects.delete(id);
+
+    await db.projects.delete(id);
+
+    set((state) => ({
+      activeProject: state.activeProject?.id === id ? null : state.activeProject,
+      projects: state.projects.filter((p) => p.id !== id),
+    }));
   },
 
   duplicateProject: async (id) => {
+    await get().flushPendingSaves();
     const project = await db.projects.get(id);
     if (!project) throw new Error('Project not found');
 
     const newId = `proj_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     const now = new Date();
-    
-    // Duplicate scenes with new IDs
-    const duplicatedScenes = project.scenes.map((s, idx) => ({
-      ...s,
-      id: `scene_${Date.now()}_${idx}_${Math.random().toString(36).substring(2, 5)}`,
-      projectId: newId,
-      imagePrompt: s.imagePrompt ? { ...s.imagePrompt, id: `imgp_${Date.now()}_${idx}`, sceneId: `scene_${Date.now()}_${idx}` } : null,
-      videoPrompt: s.videoPrompt ? { ...s.videoPrompt, id: `vidp_${Date.now()}_${idx}`, sceneId: `scene_${Date.now()}_${idx}` } : null,
-      script: s.script ? { ...s.script, id: `scrp_${Date.now()}_${idx}`, sceneId: `scene_${Date.now()}_${idx}` } : null,
-    }));
+    const stamp = Date.now();
+
+    const duplicatedScenes = project.scenes.map((s, idx) => {
+      const newSceneId = `scene_${stamp}_${idx}_${Math.random().toString(36).substring(2, 5)}`;
+      return {
+        ...s,
+        id: newSceneId,
+        projectId: newId,
+        imagePrompt: s.imagePrompt
+          ? { ...s.imagePrompt, id: `imgp_${stamp}_${idx}`, sceneId: newSceneId }
+          : null,
+        videoPrompt: s.videoPrompt
+          ? { ...s.videoPrompt, id: `vidp_${stamp}_${idx}`, sceneId: newSceneId }
+          : null,
+        script: s.script
+          ? { ...s.script, id: `scrp_${stamp}_${idx}`, sceneId: newSceneId }
+          : null,
+      };
+    });
 
     const duplicatedProject: Project = {
       ...project,
       id: newId,
       name: `${project.name} (Copy)`,
+      isDemo: false,
       scenes: duplicatedScenes,
       createdAt: now,
       updatedAt: now,
     };
 
     await db.projects.put(duplicatedProject);
-    await get().loadProjects();
+    set((state) => ({
+      projects: sortProjects([duplicatedProject, ...state.projects]),
+    }));
     return newId;
   },
 
-  updateScene: async (projectId, sceneId, updates) => {
-    const project = await db.projects.get(projectId);
+  updateScene: async (projectId, sceneId, updates, options) => {
+    const state = get();
+    const project =
+      pendingProjects.get(projectId) ||
+      (state.activeProject?.id === projectId ? state.activeProject : null) ||
+      state.projects.find((p) => p.id === projectId) ||
+      (await db.projects.get(projectId));
     if (!project) return;
 
-    const updatedScenes = project.scenes.map((s) => {
-      if (s.id === sceneId) {
-        return { ...s, ...updates };
-      }
-      return s;
-    });
+    const updatedScenes = project.scenes.map((s) =>
+      s.id === sceneId ? { ...s, ...updates } : s
+    );
 
-    await get().updateProject(projectId, { scenes: updatedScenes });
+    await get().updateProject(projectId, { scenes: updatedScenes }, options);
+  },
+
+  addScene: async (projectId, afterSceneId) => {
+    const state = get();
+    const project =
+      pendingProjects.get(projectId) ||
+      (state.activeProject?.id === projectId ? state.activeProject : null) ||
+      state.projects.find((p) => p.id === projectId) ||
+      (await db.projects.get(projectId));
+    if (!project) return null;
+
+    const newScene = makeBlankScene(projectId, project.scenes.length + 1, 'rising_action');
+    newScene.title = `Scene ${project.scenes.length + 1}`;
+
+    const nextScenes = [...project.scenes];
+    if (afterSceneId) {
+      const idx = nextScenes.findIndex((s) => s.id === afterSceneId);
+      if (idx !== -1) {
+        nextScenes.splice(idx + 1, 0, newScene);
+      } else {
+        nextScenes.push(newScene);
+      }
+    } else {
+      nextScenes.push(newScene);
+    }
+
+    const renumbered = nextScenes.map((s, idx) => ({ ...s, sceneNumber: idx + 1 }));
+    await get().updateProject(projectId, { scenes: renumbered }, { immediate: true });
+    return renumbered.find((s) => s.id === newScene.id) || newScene;
+  },
+
+  deleteScene: async (projectId, sceneId) => {
+    const state = get();
+    const project =
+      pendingProjects.get(projectId) ||
+      (state.activeProject?.id === projectId ? state.activeProject : null) ||
+      state.projects.find((p) => p.id === projectId) ||
+      (await db.projects.get(projectId));
+    if (!project || project.scenes.length <= 1) return;
+
+    const filtered = project.scenes
+      .filter((s) => s.id !== sceneId)
+      .map((s, idx) => ({ ...s, sceneNumber: idx + 1 }));
+
+    await get().updateProject(projectId, { scenes: filtered }, { immediate: true });
   },
 
   reorderScenes: async (projectId, scenes) => {
-    // Map with updated scene numbers based on array index
+    // Preserve custom user titles — only renumber sceneNumber
     const renumberedScenes = scenes.map((s, idx) => ({
       ...s,
       sceneNumber: idx + 1,
-      title: `Scene ${idx + 1}: ${STORY_BEAT_LABELS[STORY_BEATS.indexOf(s.storyBeat)] || s.storyBeat}`,
     }));
 
-    await get().updateProject(projectId, { scenes: renumberedScenes });
+    await get().updateProject(projectId, { scenes: renumberedScenes }, { immediate: true });
   },
 }));

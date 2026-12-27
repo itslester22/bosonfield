@@ -71,7 +71,7 @@ export function exportAllProjectsToFile(projects: Project[], allCharacters: Char
 
   const a = document.createElement('a');
   a.href = url;
-  a.download = `director_studio_backup_${new Date().toISOString().slice(0, 10)}${BACKUP_EXTENSION}`;
+  a.download = `bosonfield_backup_${new Date().toISOString().slice(0, 10)}${BACKUP_EXTENSION}`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

@@ -1,0 +1,239 @@
+/* App Shell & Responsive Container Layout */
+
+.app-shell {
+  display: flex;
+  width: 100dvw;
+  height: 100dvh;
+  overflow: hidden;
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+}
+
+.app-sidebar {
+  width: var(--sidebar-width);
+  flex-shrink: 0;
+  height: 100dvh;
+  background-color: var(--bg-secondary);
+  border-right: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  transition: width var(--duration-normal) var(--ease-default),
+              transform var(--duration-normal) var(--ease-default);
+  z-index: 30;
+}
+
+.app-sidebar.collapsed {
+  width: var(--sidebar-collapsed);
+}
+
+.sidebar-backdrop {
+  display: none;
+}
+
+.app-main-frame {
+  flex: 1;
+  min-width: 0;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.app-header {
+  height: var(--header-height);
+  flex-shrink: 0;
+  background-color: var(--bg-secondary);
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 18px;
+  z-index: 20;
+}
+
+.app-workspace-row {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+  position: relative;
+}
+
+.app-workspace {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  container-type: inline-size;
+  container-name: workspace;
+  background-color: var(--bg-primary);
+}
+
+.app-page-inner {
+  width: 100%;
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 20px 24px 36px;
+}
+
+.app-statusbar {
+  min-height: 30px;
+  flex-shrink: 0;
+  background-color: var(--bg-secondary);
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 5px 18px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  z-index: 20;
+}
+
+/* Split-screen / responsive 2-column grids powered by container query */
+.studio-split-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(300px, 0.85fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.studio-equal-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.studio-form-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.studio-form-row-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.project-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 16px;
+}
+
+.video-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 14px;
+}
+
+.app-header .mobile-menu-btn {
+  display: none;
+}
+
+/* Copilot Side Drawer */
+.copilot-drawer {
+  width: var(--copilot-width);
+  flex-shrink: 0;
+  height: 100%;
+  background-color: var(--bg-secondary);
+  border-left: 1px solid var(--border-default);
+  display: flex;
+  flex-direction: column;
+  z-index: 25;
+}
+
+/* Split-screen stacking inside workspace container (720–960px side-by-side mode!) */
+@container workspace (max-width: 860px) {
+  .studio-split-grid,
+  .studio-equal-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .studio-form-row-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .app-page-inner {
+    padding: 16px 16px 28px;
+  }
+}
+
+@container workspace (max-width: 560px) {
+  .studio-form-row,
+  .studio-form-row-3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .project-grid,
+  .video-cards-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .app-page-inner {
+    padding: 12px 12px 24px;
+  }
+}
+
+/* Medium screens: overlay copilot rather than crushing the editor */
+@media (max-width: 1180px) {
+  .copilot-drawer {
+    position: fixed;
+    top: var(--header-height);
+    right: 0;
+    bottom: 0;
+    height: auto;
+    width: min(400px, 92dvw);
+    box-shadow: var(--shadow-lg);
+    z-index: 60;
+  }
+}
+
+/* Mobile drawer sidebar */
+@media (max-width: 768px) {
+  .app-header .mobile-menu-btn {
+    display: inline-flex;
+  }
+
+  .app-sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    height: 100dvh;
+    width: min(272px, 84dvw) !important;
+    transform: translateX(-100%);
+    box-shadow: var(--shadow-lg);
+    z-index: 80;
+  }
+
+  .app-sidebar.mobile-open {
+    transform: translateX(0);
+  }
+
+  .sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.56);
+    z-index: 75;
+  }
+
+  .app-header {
+    padding: 0 12px;
+    gap: 8px;
+  }
+
+  .hide-on-mobile {
+    display: none !important;
+  }
+
+  .app-statusbar {
+    padding: 6px 12px;
+    font-size: 11px;
+  }
+}

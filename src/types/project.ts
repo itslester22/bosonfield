@@ -10,6 +10,14 @@ export interface Idea {
   scenes_preview: string[];
 }
 
+export interface ProjectPromptSettings {
+  styleId?: string;
+  moodId?: string;
+  selectedModifiers?: string[];
+  activeNegModules?: string[];
+  targetGenerator?: 'gemini' | 'midjourney' | 'dalle' | 'flux' | 'general';
+}
+
 export interface Project {
   id: string;
   name: string;
@@ -23,6 +31,8 @@ export interface Project {
   idea: Idea | null;
   scenes: Scene[];
   status: 'draft' | 'in_progress' | 'completed' | 'archived';
+  promptSettings?: ProjectPromptSettings;
+  isDemo?: boolean;
   createdAt: Date;
   updatedAt: Date;
   tags: string[];

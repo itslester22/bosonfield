@@ -1,233 +1,286 @@
 import React from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
-import { useUIStore } from '../../store/useUIStore';
-import { useProjectStore } from '../../store/useProjectStore';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
-  LayoutDashboard,
-  Lightbulb,
-  User,
-  Film,
-  Image,
-  FileText,
-  Video,
-  Clapperboard,
-  Download,
-  Library,
-  Settings,
   ChevronLeft,
   ChevronRight,
-  FlameKindling,
-  MessageSquare,
+  Clapperboard,
+  Download,
+  Film,
+  FolderKanban,
+  Library,
+  Lightbulb,
+  MessageSquareText,
+  Settings,
+  Users,
+  X,
 } from 'lucide-react';
+import { useUIStore } from '../../store/useUIStore';
+import { useProjectStore } from '../../store/useProjectStore';
 
-export const Sidebar: React.FC = () => {
-  const { sidebarCollapsed, setSidebarCollapsed, activeProjectId, activePage, setActivePage } = useUIStore();
-  const { activeProject } = useProjectStore();
+interface SidebarProps {
+  mobileOpen?: boolean;
+  onCloseMobile?: () => void;
+}
+
+export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onCloseMobile }) => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const { sidebarCollapsed, setSidebarCollapsed, activeProjectId } = useUIStore();
+  const { activeProject } = useProjectStore();
 
-  const containerStyle: React.CSSProperties = {
-    width: sidebarCollapsed ? 'var(--sidebar-collapsed)' : 'var(--sidebar-width)',
-    height: '100%',
-    backgroundColor: 'var(--bg-secondary)',
-    borderRight: '1px solid var(--border-subtle)',
-    display: 'flex',
-    flexDirection: 'column',
-    transition: 'width var(--duration-normal) var(--ease-default)',
-    overflowY: 'auto',
-    overflowX: 'hidden',
-    position: 'relative',
+  const effectiveProjectId = activeProject?.id || activeProjectId;
+
+  const go = (path: string) => {
+    navigate(path);
+    onCloseMobile?.();
   };
 
-  const logoSectionStyle: React.CSSProperties = {
-    padding: 'var(--space-md)',
-    display: 'flex',
-    alignItems: 'center',
-    gap: 'var(--space-sm)',
-    borderBottom: '1px solid var(--border-subtle)',
-    minHeight: 'var(--header-height)',
-  };
+  const isStudioRoute =
+    location.pathname.includes('/studio') ||
+    location.pathname.includes('/storyboard') ||
+    location.pathname.includes('/images') ||
+    location.pathname.includes('/cinema') ||
+    location.pathname.includes('/scripts') ||
+    location.pathname.includes('/video');
 
-  const navSectionStyle: React.CSSProperties = {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '4px',
-    padding: 'var(--space-sm)',
-    flex: 1,
-  };
+  const isExportRoute = location.pathname.includes('/export');
 
-  const labelStyle: React.CSSProperties = {
-    fontSize: '10px',
-    fontWeight: 700,
-    color: 'var(--text-muted)',
-    textTransform: 'uppercase',
-    letterSpacing: '0.05em',
-    margin: 'var(--space-sm) 0 4px var(--space-sm)',
-    display: sidebarCollapsed ? 'none' : 'block',
-  };
-
-  const itemStyle = (isActive: boolean): React.CSSProperties => ({
-    display: 'flex',
-    alignItems: 'center',
-    gap: 'var(--space-md)',
-    padding: '10px 14px',
-    borderRadius: 'var(--radius-sm)',
-    fontSize: 'var(--text-sm)',
-    fontWeight: isActive ? 600 : 500,
-    color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)',
-    backgroundColor: isActive ? 'var(--bg-active)' : 'transparent',
-    borderLeft: isActive ? '3px solid var(--accent-primary)' : '3px solid transparent',
-    transition: 'all var(--duration-fast) var(--ease-default)',
-    whiteSpace: 'nowrap',
-    cursor: 'pointer',
-  });
-
-  const toggleButtonStyle: React.CSSProperties = {
-    position: 'absolute',
-    bottom: 'var(--space-md)',
-    right: 'var(--space-md)',
-    width: '28px',
-    height: '28px',
-    borderRadius: 'var(--radius-sm)',
-    backgroundColor: 'var(--bg-tertiary)',
-    border: '1px solid var(--border-subtle)',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    color: 'var(--text-secondary)',
-    cursor: 'pointer',
-  };
-
-  const mainNav = [
-    { to: '/', label: 'Dashboard', icon: <LayoutDashboard size={18} />, page: 'dashboard' },
-    { to: '/ideas', label: 'Idea Generator', icon: <Lightbulb size={18} />, page: 'ideas' },
-    { to: '/characters', label: 'Character Studio', icon: <User size={18} />, page: 'characters' },
-    { to: '/chat', label: 'AI Chat', icon: <MessageSquare size={18} />, page: 'chat' },
-  ];
-
-  const projectNav = activeProjectId
-    ? [
-        { to: `/project/${activeProjectId}/storyboard`, label: 'Storyboard', icon: <Film size={18} />, page: 'storyboard' },
-        { to: `/project/${activeProjectId}/images`, label: 'Image Prompts', icon: <Image size={18} />, page: 'images' },
-        { to: `/project/${activeProjectId}/scripts`, label: 'Script Writer', icon: <FileText size={18} />, page: 'scripts' },
-        { to: `/project/${activeProjectId}/video`, label: 'Video Prompts', icon: <Video size={18} />, page: 'video' },
-        { to: `/project/${activeProjectId}/cinema`, label: 'Cinema Studio', icon: <Clapperboard size={18} />, page: 'cinema' },
-        { to: `/project/${activeProjectId}/export`, label: 'Export', icon: <Download size={18} />, page: 'export' },
-      ]
-    : [];
-
-  const secondaryNav = [
-    { to: '/library', label: 'Prompt Library', icon: <Library size={18} />, page: 'library' },
-    { to: '/settings', label: 'Settings', icon: <Settings size={18} />, page: 'settings' },
-  ];
-
-  const handleMouseEnter = (e: React.MouseEvent<HTMLAnchorElement>, isActive: boolean) => {
-    if (!isActive) {
-      e.currentTarget.style.backgroundColor = 'var(--bg-hover)';
-      e.currentTarget.style.color = 'var(--text-primary)';
-    }
-  };
-
-  const handleMouseLeave = (e: React.MouseEvent<HTMLAnchorElement>, isActive: boolean) => {
-    if (!isActive) {
-      e.currentTarget.style.backgroundColor = 'transparent';
-      e.currentTarget.style.color = 'var(--text-secondary)';
-    }
-  };
+  const NavItem: React.FC<{
+    label: string;
+    icon: React.ReactNode;
+    active: boolean;
+    onClick: () => void;
+    title?: string;
+  }> = ({ label, icon, active, onClick, title }) => (
+    <button
+      type="button"
+      className={`nav-item ${active ? 'active' : ''}`}
+      onClick={onClick}
+      title={sidebarCollapsed ? title || label : undefined}
+      style={{
+        justifyContent: sidebarCollapsed && !mobileOpen ? 'center' : 'flex-start',
+        padding: sidebarCollapsed && !mobileOpen ? '10px' : '9px 11px',
+      }}
+    >
+      <span style={{ display: 'inline-flex', flexShrink: 0 }}>{icon}</span>
+      {(!sidebarCollapsed || mobileOpen) && (
+        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          {label}
+        </span>
+      )}
+    </button>
+  );
 
   return (
-    <div style={containerStyle}>
-      <div style={logoSectionStyle}>
+    <>
+      {mobileOpen && (
+        <div
+          className="sidebar-backdrop"
+          onClick={onCloseMobile}
+          aria-hidden="true"
+        />
+      )}
+      <aside
+        className={`app-sidebar ${sidebarCollapsed ? 'collapsed' : ''} ${
+          mobileOpen ? 'mobile-open' : ''
+        }`}
+        aria-label="Primary navigation"
+      >
+        {/* Brand */}
         <div
           style={{
-            backgroundColor: 'var(--accent-primary)',
-            color: 'white',
-            width: '32px',
-            height: '32px',
-            borderRadius: 'var(--radius-sm)',
+            height: 'var(--header-height)',
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'center',
-            boxShadow: 'var(--shadow-glow)',
+            justifyContent: sidebarCollapsed && !mobileOpen ? 'center' : 'space-between',
+            padding: sidebarCollapsed && !mobileOpen ? '0 10px' : '0 14px',
+            borderBottom: '1px solid var(--border-subtle)',
             flexShrink: 0,
           }}
         >
-          <FlameKindling size={20} />
+          <button
+            type="button"
+            onClick={() => go('/')}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '10px',
+              background: 'transparent',
+              border: 'none',
+              padding: 0,
+              cursor: 'pointer',
+              color: 'var(--text-primary)',
+              minWidth: 0,
+            }}
+            title="Bosonfield Home"
+          >
+            <div
+              style={{
+                width: '30px',
+                height: '30px',
+                borderRadius: '8px',
+                background: 'linear-gradient(135deg, #e89b3c 0%, #c96f1d 100%)',
+                color: '#120d05',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+              }}
+            >
+              <Clapperboard size={16} strokeWidth={2.3} />
+            </div>
+            {(!sidebarCollapsed || mobileOpen) && (
+              <div style={{ textAlign: 'left', lineHeight: 1.15 }}>
+                <div
+                  className="font-display"
+                  style={{ fontWeight: 700, fontSize: '15px', color: 'var(--text-primary)' }}
+                >
+                  Bosonfield
+                </div>
+                <div style={{ fontSize: '10.5px', color: 'var(--text-muted)' }}>
+                  Pre-Production Studio
+                </div>
+              </div>
+            )}
+          </button>
+
+          {mobileOpen && (
+            <button
+              type="button"
+              className="bf-dialog-close"
+              onClick={onCloseMobile}
+              aria-label="Close navigation"
+            >
+              <X size={18} />
+            </button>
+          )}
         </div>
-        {!sidebarCollapsed && (
-          <span style={{ fontWeight: 700, fontSize: '15px', color: 'var(--text-primary)', whiteSpace: 'nowrap' }}>
-            Bosonfield
-          </span>
-        )}
-      </div>
 
-      <nav style={navSectionStyle}>
-        {/* Main Navigation */}
-        {mainNav.map((item) => (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            onClick={() => setActivePage(item.page)}
-            style={({ isActive }) => itemStyle(isActive)}
-            onMouseEnter={(e) => handleMouseEnter(e, activePage === item.page)}
-            onMouseLeave={(e) => handleMouseLeave(e, activePage === item.page)}
+        {/* Navigation Links */}
+        <nav
+          style={{
+            flex: 1,
+            overflowY: 'auto',
+            padding: '10px 10px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '3px',
+          }}
+        >
+          {(!sidebarCollapsed || mobileOpen) && (
+            <div className="nav-section-label">Workspace</div>
+          )}
+
+          <NavItem
+            label="Projects"
+            icon={<FolderKanban size={17} />}
+            active={location.pathname === '/'}
+            onClick={() => go('/')}
+          />
+          <NavItem
+            label="Idea / Script"
+            icon={<Lightbulb size={17} />}
+            active={location.pathname === '/ideas'}
+            onClick={() => go('/ideas')}
+          />
+          <NavItem
+            label="Cast (Soul ID)"
+            icon={<Users size={17} />}
+            active={location.pathname === '/characters'}
+            onClick={() => go('/characters')}
+          />
+
+          {effectiveProjectId && (
+            <>
+              <div
+                style={{
+                  height: '1px',
+                  backgroundColor: 'var(--border-subtle)',
+                  margin: '10px 4px 6px',
+                }}
+              />
+              {(!sidebarCollapsed || mobileOpen) && (
+                <div
+                  className="nav-section-label"
+                  style={{
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {activeProject?.name || 'Active Project'}
+                </div>
+              )}
+              <NavItem
+                label="Scene Studio"
+                icon={<Film size={17} />}
+                active={isStudioRoute}
+                onClick={() => go(`/project/${effectiveProjectId}/studio`)}
+              />
+              <NavItem
+                label="Export & Checklist"
+                icon={<Download size={17} />}
+                active={isExportRoute}
+                onClick={() => go(`/project/${effectiveProjectId}/export`)}
+              />
+            </>
+          )}
+
+          <div
+            style={{
+              height: '1px',
+              backgroundColor: 'var(--border-subtle)',
+              margin: '10px 4px 6px',
+            }}
+          />
+          {(!sidebarCollapsed || mobileOpen) && (
+            <div className="nav-section-label">Tools</div>
+          )}
+          <NavItem
+            label="Prompt Library"
+            icon={<Library size={17} />}
+            active={location.pathname === '/library'}
+            onClick={() => go('/library')}
+          />
+          <NavItem
+            label="AI Copilot"
+            icon={<MessageSquareText size={17} />}
+            active={location.pathname === '/chat'}
+            onClick={() => go('/chat')}
+          />
+          <NavItem
+            label="Settings"
+            icon={<Settings size={17} />}
+            active={location.pathname === '/settings'}
+            onClick={() => go('/settings')}
+          />
+        </nav>
+
+        {/* Collapse Button (Desktop) */}
+        <div
+          className="hide-on-mobile"
+          style={{
+            borderTop: '1px solid var(--border-subtle)',
+            padding: '8px 10px',
+            flexShrink: 0,
+          }}
+        >
+          <button
+            type="button"
+            className="nav-item"
+            onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
+            style={{
+              justifyContent: sidebarCollapsed ? 'center' : 'space-between',
+              padding: '8px 10px',
+              fontSize: '12.5px',
+            }}
+            aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           >
-            {item.icon}
-            {!sidebarCollapsed && <span>{item.label}</span>}
-          </NavLink>
-        ))}
-
-        {/* Active Project Navigation */}
-        {activeProjectId && projectNav.length > 0 && (
-          <>
-            <span style={labelStyle}>
-              {activeProject ? activeProject.name : 'Active Project'}
-            </span>
-            {projectNav.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                onClick={() => setActivePage(item.page)}
-                style={({ isActive }) => itemStyle(isActive)}
-                onMouseEnter={(e) => handleMouseEnter(e, activePage === item.page)}
-                onMouseLeave={(e) => handleMouseLeave(e, activePage === item.page)}
-              >
-                {item.icon}
-                {!sidebarCollapsed && <span>{item.label}</span>}
-              </NavLink>
-            ))}
-          </>
-        )}
-
-        <div style={{ flexGrow: 1 }} />
-
-        {/* Bottom Navigation */}
-        <span style={labelStyle}>Tools</span>
-        {secondaryNav.map((item) => (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            onClick={() => setActivePage(item.page)}
-            style={({ isActive }) => itemStyle(isActive)}
-            onMouseEnter={(e) => handleMouseEnter(e, activePage === item.page)}
-            onMouseLeave={(e) => handleMouseLeave(e, activePage === item.page)}
-          >
-            {item.icon}
-            {!sidebarCollapsed && <span>{item.label}</span>}
-          </NavLink>
-        ))}
-
-        {/* Collapse toggle */}
-        <div style={{ height: '50px' }} />
-      </nav>
-
-      <button
-        onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-        style={toggleButtonStyle}
-        onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--bg-hover)'}
-        onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'var(--bg-tertiary)'}
-      >
-        {sidebarCollapsed ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}
-      </button>
-    </div>
+            {!sidebarCollapsed && <span>Collapse</span>}
+            {sidebarCollapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
+          </button>
+        </div>
+      </aside>
+    </>
   );
 };

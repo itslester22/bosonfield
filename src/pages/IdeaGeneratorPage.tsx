@@ -1,77 +1,82 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { KeyRound, Play, RefreshCw, Sparkles, Star, UserCheck } from 'lucide-react';
+import { toast } from 'sonner';
 import { useProjectStore } from '../store/useProjectStore';
 import { useCharacterStore } from '../store/useCharacterStore';
+import { useSettingsStore } from '../store/useSettingsStore';
 import { useUIStore } from '../store/useUIStore';
 import { usePresetStore } from '../store/usePresetStore';
 import { aiClient } from '../api/client';
-import { Button } from '../components/common/Button';
-import { Card } from '../components/common/Card';
-import { Input } from '../components/common/Input';
-import { TextArea } from '../components/common/TextArea';
-import { Select } from '../components/common/Select';
-import { Badge } from '../components/common/Badge';
-import { LoadingSpinner } from '../components/common/LoadingSpinner';
-import { Sparkles, Play, RefreshCw, Star, MessageSquare } from 'lucide-react';
-import { toast } from 'sonner';
 import { Idea } from '../types/project';
 import { Scene } from '../types/scene';
+import { formatCharacterSnippets } from '../utils/promptAssembler';
+import { Button } from '../components/common/Button';
+import { LoadingSpinner } from '../components/common/LoadingSpinner';
 
 export const IdeaGeneratorPage: React.FC = () => {
-  const { activeProject, projects, updateProject, loadProjects, setActiveProject } = useProjectStore();
-  const { characters, loadCharacters } = useCharacterStore();
-  const { setActivePage, setActiveProjectId } = useUIStore();
-  const { categories, themes, aspectRatios } = usePresetStore();
   const navigate = useNavigate();
+  const { activeProject, updateProject, loadProjects, addProject, loadProjectById } = useProjectStore();
+  const { characters, loadCharacters } = useCharacterStore();
+  const { getActiveProvider } = useSettingsStore();
+  const { setActivePage, setActiveProjectId } = useUIStore();
+  const { categories, themes } = usePresetStore();
 
-  // Selected parameters state
-  const [selectedCategory, setSelectedCategory] = useState('comedy');
-  const [selectedTheme, setSelectedTheme] = useState('underdog');
-  const [toneSerious, setToneSerious] = useState(50);
-  const [toneDark, setToneDark] = useState(30);
-  const [selectedPlatform, setSelectedPlatform] = useState('tiktok');
-  const [selectedAudience, setSelectedAudience] = useState('Gen Z');
-  const [selectedCharId, setSelectedCharId] = useState('none');
-  const [trendKeywords, setTrendKeywords] = useState('');
-  
-  // Results state
-  const [isGenerating, setIsGenerating] = useState(false);
-  const [generatedIdeas, setGeneratedIdeas] = useState<Idea[]>([]);
-  const [selectedIdeaIdx, setSelectedIdeaIdx] = useState<number | null>(null);
-
-  // Refine state
-  const [refineQuery, setRefineQuery] = useState('');
-  const [isRefining, setIsRefining] = useState(false);
-
-  // Script Decompiler state
   const [activeTab, setActiveTab] = useState<'generator' | 'decompiler'>('generator');
+  const [selectedCategory, setSelectedCategory] = useState('scifi');
+  const [selectedTheme, setSelectedTheme] = useState('underdog');
+  const [toneSerious, setToneSerious] = useState(55);
+  const [toneDark, setToneDark] = useState(35);
+  const [selectedPlatform, setSelectedPlatform] = useState('youtube_shorts');
+  const [selectedAudience, setSelectedAudience] = useState('General audience');
+  const [selectedCharIds, setSelectedCharIds] = useState<string[]>([]);
+  const [trendKeywords, setTrendKeywords] = useState('');
+
   const [decompileScriptText, setDecompileScriptText] = useState('');
   const [decompileMode, setDecompileMode] = useState<'decompile_idea' | 'decompile_modify' | 'decompile_storyboard'>('decompile_idea');
   const [decompileModifyText, setDecompileModifyText] = useState('');
+
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [generatedIdeas, setGeneratedIdeas] = useState<Idea[]>([]);
+  const [selectedIdeaIdx, setSelectedIdeaIdx] = useState<number | null>(null);
+  const [refineQuery, setRefineQuery] = useState('');
+  const [isRefining, setIsRefining] = useState(false);
 
   useEffect(() => {
     loadProjects();
     loadCharacters();
     setActivePage('ideas');
-    
-    // If there is an active project, preload its settings
     if (activeProject) {
       setSelectedCategory(activeProject.category);
       setSelectedTheme(activeProject.theme);
       setToneSerious(activeProject.tone.serious);
       setToneDark(activeProject.tone.dark);
       setSelectedPlatform(activeProject.platform);
+      setSelectedCharIds(activeProject.characterIds || []);
     }
   }, [activeProject, loadProjects, loadCharacters, setActivePage]);
+
+  const activeProvider = getActiveProvider();
+  const missingKey =
+    activeProvider &&
+    activeProvider.id !== 'ollama' &&
+    activeProvider.id !== '9router' &&
+    !activeProvider.apiKey?.trim();
+
+  const selectedCharacters = characters.filter((c) => selectedCharIds.includes(c.id));
+  const multiCharDesc = formatCharacterSnippets(selectedCharacters);
+  const multiCharImages = selectedCharacters.flatMap((c) => c.referenceImages || []).slice(0, 3);
+
+  const toggleChar = (id: string) => {
+    setSelectedCharIds((prev) =>
+      prev.includes(id) ? prev.filter((c) => c !== id) : [...prev, id]
+    );
+  };
 
   const handleGenerateIdeas = async () => {
     setIsGenerating(true);
     setGeneratedIdeas([]);
     setSelectedIdeaIdx(null);
-
-    const character = characters.find((c) => c.id === selectedCharId);
-    const charDesc = character ? `${character.name} (@${character.alias}): ${character.description}. Appearance: ${character.promptSnippet}` : '';
-
     try {
       const ideas = await aiClient.generateIdeas({
         category: selectedCategory,
@@ -79,19 +84,18 @@ export const IdeaGeneratorPage: React.FC = () => {
         tone: { serious: toneSerious, dark: toneDark },
         platform: selectedPlatform,
         audience: selectedAudience,
-        characterDescription: charDesc,
-        trendKeywords: trendKeywords,
+        characterDescription: multiCharDesc,
+        trendKeywords,
       });
-
-      if (ideas.length === 0) {
-        toast.error('AI returned zero ideas. Please try again.');
+      if (!ideas.length) {
+        toast.error('AI returned no ideas. Try adjusting your inputs.');
       } else {
         setGeneratedIdeas(ideas);
-        toast.success(`Generated ${ideas.length} visual concepts!`);
+        setSelectedIdeaIdx(0);
+        toast.success(`Generated ${ideas.length} concepts.`);
       }
     } catch (err: any) {
-      console.error(err);
-      toast.error(`Error: ${err.message || 'Failed to generate ideas.'}`);
+      toast.error(err.message || 'Failed to generate ideas.');
     } finally {
       setIsGenerating(false);
     }
@@ -99,112 +103,68 @@ export const IdeaGeneratorPage: React.FC = () => {
 
   const handleRefineIdea = async () => {
     if (selectedIdeaIdx === null || !refineQuery.trim() || isRefining) return;
-
     setIsRefining(true);
     const idea = generatedIdeas[selectedIdeaIdx];
-    const character = characters.find((c) => c.id === selectedCharId);
-    
-    const contextPrompt = `
-You are refining this specific video concept:
-Title: ${idea.title}
-Concept: ${idea.concept}
-Hook line: ${idea.hookLine}
-Target Emotion: ${idea.targetEmotion}
-
-The user wants to refine it with this instruction: "${refineQuery}"
-${character ? `Keep character @${character.alias} in mind.` : ''}
-
-Output the modified concept in the exact same JSON format:
-{
-  "ideas": [
-    {
-      "title": "Refined Title",
-      "concept": "Refined Concept description",
-      "hookLine": "Refined Hook line",
-      "hookScore": 8,
-      "targetEmotion": "Refined Emotion target",
-      "scenes_preview": ["scene1", "scene2", "scene3", "scene4", "scene5", "scene6"]
-    }
-  ]
-}
-`;
-
     try {
-      const response = await aiClient.chat([
-        { role: 'system', content: 'You are a creative video consultant.' },
-        { role: 'user', content: contextPrompt }
-      ], 0.8);
-
-      // Extract JSON
+      const response = await aiClient.chat(
+        [
+          { role: 'system', content: 'You are a creative video consultant. Return raw JSON only.' },
+          {
+            role: 'user',
+            content: `Refine this video concept:\nTitle: ${idea.title}\nConcept: ${idea.concept}\nHook: ${idea.hookLine}\nEmotion: ${idea.targetEmotion}\n\nChange request: "${refineQuery}"\n\nReturn JSON:\n{"ideas":[{"title":"","concept":"","hookLine":"","hookScore":8,"targetEmotion":"","scenes_preview":["","","","","",""]}]}`,
+          },
+        ],
+        0.75
+      );
       let cleaned = response.trim();
       if (cleaned.startsWith('```')) {
-        const end = cleaned.lastIndexOf('```');
-        const start = cleaned.indexOf('\n');
-        cleaned = cleaned.substring(start + 1, end).trim();
+        cleaned = cleaned.slice(cleaned.indexOf('\n') + 1, cleaned.lastIndexOf('```')).trim();
       }
-      const startBrace = cleaned.indexOf('{');
-      const endBrace = cleaned.lastIndexOf('}');
-      if (startBrace !== -1 && endBrace !== -1) {
-        cleaned = cleaned.substring(startBrace, endBrace + 1);
-      }
-      
-      const resJSON = JSON.parse(cleaned);
-      const refinedIdea = resJSON.ideas?.[0];
-      
-      if (refinedIdea) {
-        const nextIdeas = [...generatedIdeas];
-        nextIdeas[selectedIdeaIdx] = refinedIdea;
-        setGeneratedIdeas(nextIdeas);
+      const s = cleaned.indexOf('{');
+      const e = cleaned.lastIndexOf('}');
+      if (s !== -1 && e !== -1) cleaned = cleaned.slice(s, e + 1);
+      const parsed = JSON.parse(cleaned);
+      const refined = parsed.ideas?.[0];
+      if (refined) {
+        setGeneratedIdeas((prev) => prev.map((it, i) => (i === selectedIdeaIdx ? refined : it)));
         setRefineQuery('');
-        toast.success('Concept refined successfully!');
-      } else {
-        toast.error('Refinement failed to produce valid format.');
+        toast.success('Concept refined.');
       }
     } catch (err: any) {
-      console.error(err);
-      toast.error('Failed to refine concept.');
+      toast.error(err.message || 'Failed to refine concept.');
     } finally {
       setIsRefining(false);
     }
   };
 
+  const ensureProject = async (title: string, description: string) => {
+    if (activeProject) return activeProject;
+    const newId = await addProject({
+      name: title,
+      description,
+      category: selectedCategory,
+      theme: selectedTheme,
+      tone: { serious: toneSerious, dark: toneDark },
+      platform: selectedPlatform as any,
+      aspectRatio: selectedPlatform === 'youtube' ? '16:9' : '9:16',
+      characterIds: selectedCharIds,
+      tags: [selectedPlatform, selectedCategory],
+    });
+    return loadProjectById(newId);
+  };
+
   const handleUseIdea = async (idea: Idea) => {
-    let targetProject = activeProject;
-    
-    if (!targetProject) {
-      // Create a draft project if none is active
-      const draftId = `proj_${Date.now()}`;
-      toast.loading('Initializing new draft project...');
-      
-      const newProjId = await useProjectStore.getState().addProject({
-        name: `Draft: ${idea.title}`,
-        description: idea.concept,
-        category: selectedCategory,
-        theme: selectedTheme,
-        tone: { serious: toneSerious, dark: toneDark },
-        platform: selectedPlatform as any,
-        characterIds: selectedCharId !== 'none' ? [selectedCharId] : [],
-        tags: ['draft'],
-      });
-
-      toast.dismiss();
-      targetProject = await useProjectStore.getState().loadProjectById(newProjId);
-    }
-
-    if (!targetProject) {
-      toast.error('Failed to assign idea. No project is open.');
-      return;
-    }
-
-    toast.loading('Decomposing concept into 6 cinematic scenes...');
-    const character = characters.find((c) => targetProject!.characterIds.includes(c.id));
-    const charSnippet = character ? `${character.name} (@${character.alias}): ${character.promptSnippet}` : '';
-
+    const toastId = toast.loading('Building 6-scene storyboard…');
     try {
-      const generatedScenes = await aiClient.generateStoryboard(idea, charSnippet);
-      
-      // Update scenes with default configurations seeded
-      const finalScenes: Scene[] = targetProject.scenes.map((s, idx) => {
+      const target = await ensureProject(idea.title, idea.concept);
+      if (!target) throw new Error('Could not initialize project.');
+
+      const projectChars = characters.filter((c) => (target.characterIds || selectedCharIds).includes(c.id));
+      const charSnippet = formatCharacterSnippets(projectChars);
+      const charImgs = projectChars.flatMap((c) => c.referenceImages || []).slice(0, 3);
+
+      const generatedScenes = await aiClient.generateStoryboard(idea, charSnippet, charImgs);
+      const finalScenes: Scene[] = target.scenes.map((s, idx) => {
         const incoming = generatedScenes.find((gs) => gs.sceneNumber === idx + 1) || {};
         return {
           ...s,
@@ -213,87 +173,48 @@ Output the modified concept in the exact same JSON format:
           setting: incoming.setting || '',
           action: incoming.action || '',
           mood: incoming.mood || '',
-          camera: {
-            ...s.camera,
-            ...(incoming.camera || {}),
-          },
-          lighting: {
-            ...s.lighting,
-            ...(incoming.lighting || {}),
-          },
+          camera: { ...s.camera, ...(incoming.camera || {}) },
+          lighting: { ...s.lighting, ...(incoming.lighting || {}) },
         };
       });
 
-      // Update project with the idea and generated scenes
-      await updateProject(targetProject.id, {
-        idea,
-        scenes: finalScenes,
-        description: idea.concept,
-      });
-
-      toast.dismiss();
-      toast.success('Storyboard populated successfully!');
-      
-      // Redirect to storyboard
-      setActiveProjectId(targetProject.id);
-      setActiveProject(targetProject);
-      setActivePage('storyboard');
-      navigate(`/project/${targetProject.id}/storyboard`);
+      await updateProject(
+        target.id,
+        { idea, scenes: finalScenes, description: idea.concept, characterIds: selectedCharIds.length ? selectedCharIds : target.characterIds },
+        { immediate: true }
+      );
+      // Reload fresh updated project so Scene Studio never receives stale pre-update state
+      await loadProjectById(target.id);
+      setActiveProjectId(target.id);
+      setActivePage('studio');
+      toast.success('Storyboard ready!', { id: toastId });
+      navigate(`/project/${target.id}/studio`);
     } catch (err: any) {
-      toast.dismiss();
-      console.error(err);
-      toast.error('Failed to generate storyboard scenes.');
+      toast.error(err.message || 'Failed to populate storyboard.', { id: toastId });
     }
   };
 
   const handleDecompileScript = async () => {
     if (!decompileScriptText.trim()) {
-      toast.error('Please paste a script first.');
+      toast.error('Paste a script first.');
       return;
     }
-
     setIsGenerating(true);
     setGeneratedIdeas([]);
     setSelectedIdeaIdx(null);
 
-    const character = characters.find((c) => c.id === selectedCharId);
-    const charSnippet = character ? `${character.name} (@${character.alias}): ${character.promptSnippet}` : '';
-
     try {
       if (decompileMode === 'decompile_storyboard') {
-        // Direct script compression to storyboard
-        let targetProject = activeProject;
-        if (!targetProject) {
-          // Initialize a draft project
-          const draftId = `proj_${Date.now()}`;
-          toast.loading('Initializing new draft project from script...');
-          const newProjId = await useProjectStore.getState().addProject({
-            name: `Decompiled Script: Storyboard`,
-            description: decompileScriptText.slice(0, 160) + '...',
-            category: selectedCategory,
-            theme: selectedTheme,
-            tone: { serious: toneSerious, dark: toneDark },
-            platform: selectedPlatform as any,
-            characterIds: selectedCharId !== 'none' ? [selectedCharId] : [],
-            tags: ['draft'],
-          });
-          toast.dismiss();
-          targetProject = await useProjectStore.getState().loadProjectById(newProjId);
-        }
+        const toastId = toast.loading('Mapping script directly into 6 scenes…');
+        const target = await ensureProject('Decompiled Script', decompileScriptText.slice(0, 200));
+        if (!target) throw new Error('Could not initialize project.');
 
-        if (!targetProject) {
-          toast.error('Failed to assign storyboard. No project is open.');
-          return;
-        }
-
-        toast.loading('Compiling script directly into 6 visual scenes...');
         const generatedScenes = await aiClient.decompileScriptToStoryboard({
           scriptText: decompileScriptText,
-          characterSnippet: charSnippet
+          characterSnippet: multiCharDesc,
         });
 
-        // Seed default attributes
-        const finalScenes: Scene[] = targetProject.scenes.map((s, idx) => {
+        const finalScenes: Scene[] = target.scenes.map((s, idx) => {
           const incoming = generatedScenes.find((gs) => gs.sceneNumber === idx + 1) || {};
           return {
             ...s,
@@ -302,111 +223,79 @@ Output the modified concept in the exact same JSON format:
             setting: incoming.setting || '',
             action: incoming.action || '',
             mood: incoming.mood || '',
-            camera: {
-              ...s.camera,
-              ...(incoming.camera || {}),
-            },
-            lighting: {
-              ...s.lighting,
-              ...(incoming.lighting || {}),
-            },
+            camera: { ...s.camera, ...(incoming.camera || {}) },
+            lighting: { ...s.lighting, ...(incoming.lighting || {}) },
           };
         });
 
         const idea: Idea = {
-          title: targetProject.name,
-          concept: decompileScriptText.slice(0, 300) + '...',
-          hookLine: 'Script decompiled directly.',
-          hookScore: 10,
-          targetEmotion: 'Decompiled',
+          title: target.name,
+          concept: decompileScriptText.slice(0, 280),
+          hookLine: 'Decompiled from existing script.',
+          hookScore: 9,
+          targetEmotion: 'Story-driven',
           scenes_preview: finalScenes.map((s) => s.title),
         };
 
-        await updateProject(targetProject.id, {
-          idea,
-          scenes: finalScenes,
-          description: decompileScriptText,
-        });
-
-        toast.dismiss();
-        toast.success('Storyboard mapped directly from script!');
-
-        // Redirect
-        setActiveProjectId(targetProject.id);
-        setActiveProject(targetProject);
-        setActivePage('storyboard');
-        navigate(`/project/${targetProject.id}/storyboard`);
+        await updateProject(target.id, { idea, scenes: finalScenes, description: decompileScriptText }, { immediate: true });
+        await loadProjectById(target.id);
+        setActiveProjectId(target.id);
+        setActivePage('studio');
+        toast.success('Script mapped into Scene Studio!', { id: toastId });
+        navigate(`/project/${target.id}/studio`);
       } else {
-        // Decompile to Visual Idea or Decompile & Modify
-        const modifyInstruction = decompileMode === 'decompile_modify' ? decompileModifyText : undefined;
-        toast.loading('Analyzing and decompiling script into creative concepts...');
         const ideas = await aiClient.decompileScriptToIdea({
           scriptText: decompileScriptText,
-          modifyInstruction
+          modifyInstruction: decompileMode === 'decompile_modify' ? decompileModifyText : undefined,
         });
-        toast.dismiss();
-
-        if (ideas.length === 0) {
-          toast.error('AI returned zero decompiled ideas. Try again.');
-        } else {
-          setGeneratedIdeas(ideas);
-          toast.success('Script decompiled successfully!');
-        }
+        setGeneratedIdeas(ideas);
+        if (ideas.length) setSelectedIdeaIdx(0);
+        toast.success('Script decompiled into concepts.');
       }
     } catch (err: any) {
-      toast.dismiss();
-      console.error(err);
-      toast.error(`Decompile failed: ${err.message || 'Error occurred.'}`);
+      toast.error(err.message || 'Decompile failed.');
     } finally {
       setIsGenerating(false);
     }
   };
 
   return (
-    <div className="animate-fade-in flex flex-col gap-lg w-full" style={{ paddingBottom: 'var(--space-2xl)' }}>
-      <div style={{ borderBottom: '1px solid var(--border-subtle)', paddingBottom: 'var(--space-md)' }}>
-        <h2 style={{ fontSize: 'var(--text-xl)' }}>💡 Creative Director Idea Engine</h2>
-        <p style={{ color: 'var(--text-secondary)', fontSize: 'var(--text-sm)', marginTop: 'var(--space-xs)' }}>
-          Brainstorm viral hooks, thematic narratives, and high-retention video outlines.
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+      <div>
+        <h2 className="font-display" style={{ margin: '0 0 4px', fontSize: '1.4rem' }}>
+          Idea & Script Decompiler
+        </h2>
+        <p style={{ margin: 0, fontSize: '13.5px', color: 'var(--text-secondary)' }}>
+          Generate fresh 6-scene concepts or paste an existing script and jump straight into Scene Studio.
         </p>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 'var(--space-xl)', alignItems: 'flex-start' }}>
-        {/* Param Inputs Sidebar */}
-        <Card style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-sm)' }}>
-          {/* Tab Selector */}
-          <div style={{ display: 'flex', borderBottom: '1px solid var(--border-subtle)', marginBottom: 'var(--space-xs)' }}>
+      {missingKey && (
+        <div className="bf-banner bf-banner-warn">
+          <span>
+            No API key configured for <strong>{activeProvider.name}</strong>. Add a free Gemini key in Settings to generate ideas.
+          </span>
+          <Button variant="secondary" size="sm" icon={<KeyRound size={13} />} onClick={() => navigate('/settings')}>
+            Configure Key
+          </Button>
+        </div>
+      )}
+
+      <div className="studio-split-grid">
+        {/* Controls */}
+        <div className="bf-panel" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', background: 'var(--bg-primary)', padding: '4px', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
             <button
+              type="button"
               onClick={() => setActiveTab('generator')}
-              style={{
-                flex: 1,
-                padding: '10px 0',
-                fontSize: 'var(--text-sm)',
-                fontWeight: activeTab === 'generator' ? 600 : 500,
-                color: activeTab === 'generator' ? 'var(--accent-primary)' : 'var(--text-secondary)',
-                borderBottom: activeTab === 'generator' ? '2px solid var(--accent-primary)' : '2px solid transparent',
-                background: 'none',
-                cursor: 'pointer',
-                textAlign: 'center',
-                transition: 'all 0.15s'
-              }}
+              className={`bf-btn bf-btn-sm ${activeTab === 'generator' ? 'bf-btn-primary' : 'bf-btn-ghost'}`}
             >
               Creative Director
             </button>
             <button
+              type="button"
               onClick={() => setActiveTab('decompiler')}
-              style={{
-                flex: 1,
-                padding: '10px 0',
-                fontSize: 'var(--text-sm)',
-                fontWeight: activeTab === 'decompiler' ? 600 : 500,
-                color: activeTab === 'decompiler' ? 'var(--accent-primary)' : 'var(--text-secondary)',
-                borderBottom: activeTab === 'decompiler' ? '2px solid var(--accent-primary)' : '2px solid transparent',
-                background: 'none',
-                cursor: 'pointer',
-                textAlign: 'center',
-                transition: 'all 0.15s'
-              }}
+              className={`bf-btn bf-btn-sm ${activeTab === 'decompiler' ? 'bf-btn-primary' : 'bf-btn-ghost'}`}
             >
               Script Decompiler
             </button>
@@ -414,279 +303,230 @@ Output the modified concept in the exact same JSON format:
 
           {activeTab === 'generator' ? (
             <>
-              <Select
-                label="Video Category"
-                value={selectedCategory}
-                onChange={(e) => setSelectedCategory(e.target.value)}
-                options={categories.map((c) => ({ value: c.id, label: `${c.icon} ${c.label}` }))}
-              />
-
-              <Select
-                label="Thematic Narrative"
-                value={selectedTheme}
-                onChange={(e) => setSelectedTheme(e.target.value)}
-                options={themes.map((t) => ({ value: t.id, label: t.label }))}
-              />
-
-              <Select
-                label="Target Platform"
-                value={selectedPlatform}
-                onChange={(e) => setSelectedPlatform(e.target.value)}
-                options={[
-                  { value: 'tiktok', label: 'TikTok Video (Vertical 9:16)' },
-                  { value: 'youtube_shorts', label: 'YouTube Shorts (Vertical 9:16)' },
-                  { value: 'instagram_reels', label: 'Instagram Reels (Vertical 9:16)' },
-                  { value: 'youtube', label: 'YouTube Standard (Horizontal 16:9)' },
-                ]}
-              />
-
-              <Input
-                label="Target Audience"
-                placeholder="e.g. Gen Z, Tech Professionals, Kids"
-                value={selectedAudience}
-                onChange={(e) => setSelectedAudience(e.target.value)}
-              />
-
-              <Select
-                label="Character Cast (Optional)"
-                value={selectedCharId}
-                onChange={(e) => setSelectedCharId(e.target.value)}
-                options={[
-                  { value: 'none', label: 'No character assigned' },
-                  ...characters.map((c) => ({ value: c.id, label: `${c.name} (@${c.alias})` })),
-                ]}
-              />
-
-              <Input
-                label="Trend / Hashtags (Optional)"
-                placeholder="e.g. skeleton warrior dance, cyberpunk aesthetic"
-                value={trendKeywords}
-                onChange={(e) => setTrendKeywords(e.target.value)}
-              />
-
-              {/* Tone Sliders */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-xs)', margin: 'var(--space-xs) 0' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'var(--text-xs)' }}>
-                  <span style={{ color: 'var(--text-secondary)' }}>Serious Tone</span>
-                  <strong>{toneSerious}%</strong>
+              <div className="studio-form-row">
+                <div>
+                  <label className="bf-label" htmlFor="ig-cat">Category</label>
+                  <select id="ig-cat" className="bf-select" value={selectedCategory} onChange={(e) => setSelectedCategory(e.target.value)}>
+                    {categories.map((c) => (
+                      <option key={c.id} value={c.id}>{c.label}</option>
+                    ))}
+                  </select>
                 </div>
-                <input
-                  type="range"
-                  min="0"
-                  max="100"
-                  value={toneSerious}
-                  onChange={(e) => setToneSerious(parseInt(e.target.value))}
-                  style={{ accentColor: 'var(--accent-primary)', width: '100%' }}
-                />
-
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'var(--text-xs)', marginTop: 'var(--space-xs)' }}>
-                  <span style={{ color: 'var(--text-secondary)' }}>Dark Atmosphere</span>
-                  <strong>{toneDark}%</strong>
+                <div>
+                  <label className="bf-label" htmlFor="ig-theme">Theme</label>
+                  <select id="ig-theme" className="bf-select" value={selectedTheme} onChange={(e) => setSelectedTheme(e.target.value)}>
+                    {themes.map((t) => (
+                      <option key={t.id} value={t.id}>{t.label}</option>
+                    ))}
+                  </select>
                 </div>
-                <input
-                  type="range"
-                  min="0"
-                  max="100"
-                  value={toneDark}
-                  onChange={(e) => setToneDark(parseInt(e.target.value))}
-                  style={{ accentColor: 'var(--accent-primary)', width: '100%' }}
-                />
               </div>
 
-              <Button
-                variant="primary"
-                onClick={handleGenerateIdeas}
-                disabled={isGenerating}
-                fullWidth
-                style={{ marginTop: 'var(--space-sm)' }}
-              >
-                {isGenerating ? <RefreshCw className="animate-spin" size={16} /> : <Sparkles size={16} />}
-                <span style={{ marginLeft: '6px' }}>Generate Ideas</span>
-              </Button>
+              <div className="studio-form-row">
+                <div>
+                  <label className="bf-label" htmlFor="ig-plat">Platform</label>
+                  <select id="ig-plat" className="bf-select" value={selectedPlatform} onChange={(e) => setSelectedPlatform(e.target.value)}>
+                    <option value="youtube_shorts">YouTube Shorts (9:16)</option>
+                    <option value="tiktok">TikTok (9:16)</option>
+                    <option value="instagram_reels">Instagram Reels (9:16)</option>
+                    <option value="youtube">YouTube (16:9)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="bf-label" htmlFor="ig-aud">Audience</label>
+                  <input id="ig-aud" className="bf-input" value={selectedAudience} onChange={(e) => setSelectedAudience(e.target.value)} />
+                </div>
+              </div>
+
+              <div>
+                <label className="bf-label" htmlFor="ig-kw">Keywords / Twist (Optional)</label>
+                <input id="ig-kw" className="bf-input" placeholder="e.g. rainy alley, twist ending, miniature world" value={trendKeywords} onChange={(e) => setTrendKeywords(e.target.value)} />
+              </div>
+
+              <div className="studio-form-row">
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', marginBottom: '4px' }}>
+                    <span>Serious</span><strong>{toneSerious}%</strong>
+                  </div>
+                  <input type="range" min="0" max="100" value={toneSerious} onChange={(e) => setToneSerious(Number(e.target.value))} style={{ width: '100%', accentColor: 'var(--accent-primary)' }} />
+                </div>
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', marginBottom: '4px' }}>
+                    <span>Dark</span><strong>{toneDark}%</strong>
+                  </div>
+                  <input type="range" min="0" max="100" value={toneDark} onChange={(e) => setToneDark(Number(e.target.value))} style={{ width: '100%', accentColor: 'var(--accent-primary)' }} />
+                </div>
+              </div>
             </>
           ) : (
             <>
-              <TextArea
-                label="Pasted Script Transcript"
-                placeholder="Paste your existing script or narration transcript here..."
-                value={decompileScriptText}
-                onChange={(e) => setDecompileScriptText(e.target.value)}
-                rows={6}
-              />
+              <div>
+                <label className="bf-label" htmlFor="ig-script">Paste Script / Narration</label>
+                <textarea
+                  id="ig-script"
+                  className="bf-textarea"
+                  rows={6}
+                  placeholder="Paste your voiceover transcript or rough story draft…"
+                  value={decompileScriptText}
+                  onChange={(e) => setDecompileScriptText(e.target.value)}
+                />
+              </div>
 
-              <Select
-                label="Decompilation Mode"
-                value={decompileMode}
-                onChange={(e: any) => setDecompileMode(e.target.value)}
-                options={[
-                  { value: 'decompile_idea', label: 'Decompile to Visual Concept' },
-                  { value: 'decompile_modify', label: 'Decompile & Re-style' },
-                  { value: 'decompile_storyboard', label: 'Direct to Storyboard (6 Scenes)' },
-                ]}
-              />
+              <div>
+                <label className="bf-label" htmlFor="ig-mode">Output Mode</label>
+                <select id="ig-mode" className="bf-select" value={decompileMode} onChange={(e) => setDecompileMode(e.target.value as any)}>
+                  <option value="decompile_idea">Extract Visual Concept</option>
+                  <option value="decompile_modify">Extract & Re-style</option>
+                  <option value="decompile_storyboard">Map Directly to 6 Scenes</option>
+                </select>
+              </div>
 
               {decompileMode === 'decompile_modify' && (
-                <TextArea
-                  label="Modification Instructions"
-                  placeholder="e.g. make it end with a twist, add more dark humor..."
-                  value={decompileModifyText}
-                  onChange={(e) => setDecompileModifyText(e.target.value)}
-                  rows={2}
-                />
+                <div>
+                  <label className="bf-label" htmlFor="ig-mod">Style / Twist Instructions</label>
+                  <textarea id="ig-mod" className="bf-textarea" rows={2} value={decompileModifyText} onChange={(e) => setDecompileModifyText(e.target.value)} />
+                </div>
               )}
-
-              <Select
-                label="Character Cast (Optional)"
-                value={selectedCharId}
-                onChange={(e) => setSelectedCharId(e.target.value)}
-                options={[
-                  { value: 'none', label: 'No character assigned' },
-                  ...characters.map((c) => ({ value: c.id, label: `${c.name} (@${c.alias})` })),
-                ]}
-              />
-
-              <Button
-                variant="primary"
-                onClick={handleDecompileScript}
-                disabled={isGenerating || !decompileScriptText.trim()}
-                fullWidth
-                style={{ marginTop: 'var(--space-sm)' }}
-              >
-                {isGenerating ? <RefreshCw className="animate-spin" size={16} /> : <Sparkles size={16} />}
-                <span style={{ marginLeft: '6px' }}>Decompile Script</span>
-              </Button>
             </>
           )}
-        </Card>
 
-        {/* Results Panel */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-md)' }}>
+          {/* Multi-character selector */}
+          {characters.length > 0 && (
+            <div>
+              <span className="bf-label">Include Cast (Optional)</span>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                {characters.map((c) => {
+                  const selected = selectedCharIds.includes(c.id);
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => toggleChar(c.id)}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '5px',
+                        padding: '5px 10px',
+                        borderRadius: '9999px',
+                        fontSize: '12px',
+                        border: `1px solid ${selected ? 'var(--accent-primary)' : 'var(--border-default)'}`,
+                        backgroundColor: selected ? 'var(--accent-soft)' : 'var(--bg-tertiary)',
+                        color: selected ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <UserCheck size={12} /> {c.name} (@{c.alias})
+                    </button>
+                  );
+                })}
+              </div>
+              {multiCharImages.length > 0 && (
+                <div style={{ fontSize: '11.5px', color: 'var(--text-muted)', marginTop: '4px' }}>
+                  Up to {multiCharImages.length} reference image(s) will be sent with vision-capable models.
+                </div>
+              )}
+            </div>
+          )}
+
+          <Button
+            variant="primary"
+            fullWidth
+            icon={isGenerating ? <RefreshCw size={15} /> : <Sparkles size={15} />}
+            onClick={activeTab === 'generator' ? handleGenerateIdeas : handleDecompileScript}
+            disabled={isGenerating}
+          >
+            {isGenerating
+              ? 'Generating…'
+              : activeTab === 'generator'
+              ? 'Generate 3 Concepts'
+              : decompileMode === 'decompile_storyboard'
+              ? 'Build 6-Scene Project'
+              : 'Decompile Script'}
+          </Button>
+        </div>
+
+        {/* Results */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           {isGenerating ? (
-            <div style={{ padding: '64px', textAlign: 'center' }}>
-              <LoadingSpinner label="AI Creative Director is writing script outlines and hooks..." />
+            <div className="bf-panel" style={{ padding: '48px 20px' }}>
+              <LoadingSpinner label="Drafting visual hooks and scene arcs…" />
             </div>
           ) : generatedIdeas.length === 0 ? (
-            <div
-              style={{
-                padding: '64px',
-                textAlign: 'center',
-                border: '1px dashed var(--border-default)',
-                borderRadius: 'var(--radius-md)',
-                color: 'var(--text-muted)',
-              }}
-            >
-              <Sparkles size={40} style={{ margin: '0 auto var(--space-md) auto', opacity: 0.3 }} />
-              <h4>Idea Engine Ready</h4>
-              <p style={{ fontSize: 'var(--text-xs)' }}>Configure settings on the left and hit Generate to view concepts.</p>
+            <div className="bf-panel" style={{ textAlign: 'center', padding: '54px 20px', borderStyle: 'dashed', color: 'var(--text-muted)' }}>
+              <Sparkles size={28} style={{ marginBottom: '10px', opacity: 0.45 }} />
+              <div style={{ fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}>
+                Ready to brainstorm
+              </div>
+              <div style={{ fontSize: '12.5px' }}>
+                Generated concepts appear here with hook scores and one-click storyboard creation.
+              </div>
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-md)' }}>
+            <>
               {generatedIdeas.map((idea, idx) => (
-                <Card
+                <div
                   key={idx}
-                  active={idx === selectedIdeaIdx}
+                  className={`glass-card ${idx === selectedIdeaIdx ? 'active' : ''}`}
                   onClick={() => setSelectedIdeaIdx(idx)}
-                  style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 'var(--space-sm)',
-                    padding: 'var(--space-lg)',
-                  }}
+                  style={{ padding: '16px', cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: '10px' }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <h4 style={{ fontSize: 'var(--text-base)', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <Star size={16} style={{ color: 'var(--accent-warning)', fill: 'var(--accent-warning)' }} />
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    <h3 className="font-display" style={{ margin: 0, fontSize: '1rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <Star size={15} style={{ color: 'var(--accent-primary)', fill: 'var(--accent-primary)' }} />
                       {idea.title}
-                    </h4>
-                    <Badge variant="primary">Hook Score: {idea.hookScore}/10</Badge>
+                    </h3>
+                    <span className="bf-pill bf-pill-amber">Hook {idea.hookScore}/10</span>
                   </div>
-                  
-                  <p style={{ fontSize: 'var(--text-sm)', color: 'var(--text-secondary)' }}>{idea.concept}</p>
-                  
-                  <div style={{ backgroundColor: 'var(--bg-primary)', padding: 'var(--space-sm) var(--space-md)', borderRadius: 'var(--radius-sm)', borderLeft: '3px solid var(--accent-primary)' }}>
-                    <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--accent-primary)', textTransform: 'uppercase', display: 'block' }}>Opening Hook (Visual & Audio):</span>
-                    <strong style={{ fontSize: 'var(--text-xs)', color: 'var(--text-primary)' }}>"{idea.hookLine}"</strong>
+                  <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                    {idea.concept}
+                  </p>
+                  <div style={{ padding: '8px 12px', borderLeft: '3px solid var(--accent-primary)', background: 'var(--bg-primary)', borderRadius: '0 6px 6px 0', fontSize: '12.5px' }}>
+                    <strong>"{idea.hookLine}"</strong>
                   </div>
-
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-xs)', fontSize: '11px', color: 'var(--text-muted)' }}>
-                    <span>Target Emotion: <strong>{idea.targetEmotion}</strong></span>
-                  </div>
-
-                  <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: 'var(--space-sm)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <div style={{ display: 'flex', gap: '4px' }}>
-                      {idea.scenes_preview.map((s, sidx) => (
-                        <span
-                          key={sidx}
-                          title={s}
-                          style={{
-                            width: '18px',
-                            height: '18px',
-                            borderRadius: '50%',
-                            backgroundColor: 'var(--bg-active)',
-                            color: 'var(--text-secondary)',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            fontSize: '9px',
-                            cursor: 'help',
-                          }}
-                        >
-                          {sidx + 1}
-                        </span>
-                      ))}
-                    </div>
-                    
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', borderTop: '1px solid var(--border-subtle)', paddingTop: '10px' }}>
+                    <span style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>
+                      Emotion: <strong style={{ color: 'var(--text-secondary)' }}>{idea.targetEmotion}</strong> · {idea.scenes_preview.length} beats
+                    </span>
                     <Button
                       variant={idx === selectedIdeaIdx ? 'primary' : 'secondary'}
+                      size="sm"
+                      icon={<Play size={12} />}
                       onClick={(e) => {
                         e.stopPropagation();
                         handleUseIdea(idea);
                       }}
-                      icon={<Play size={12} style={{ marginRight: '4px' }} />}
-                      size="sm"
                     >
-                      {activeProject ? 'Use & Generate Storyboard' : 'Create Project with Idea'}
+                      {activeProject ? 'Apply to Active Project' : 'Create Project & Open Studio'}
                     </Button>
                   </div>
-                </Card>
+                </div>
               ))}
 
-              {/* Refinement Panel */}
               {selectedIdeaIdx !== null && (
-                <Card style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-sm)' }}>
-                  <h4 style={{ fontSize: 'var(--text-sm)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <MessageSquare size={14} style={{ color: 'var(--accent-primary)' }} />
-                    Refine Concept "{generatedIdeas[selectedIdeaIdx].title}"
-                  </h4>
-                  <div style={{ display: 'flex', gap: 'var(--space-sm)' }}>
+                <div className="bf-panel" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  <span className="bf-label" style={{ margin: 0 }}>
+                    Refine "{generatedIdeas[selectedIdeaIdx].title}"
+                  </span>
+                  <div style={{ display: 'flex', gap: '8px' }}>
                     <input
-                      type="text"
-                      placeholder="e.g. Make it end with a dramatic plot twist, or change the hero weapon to a hammer..."
+                      className="bf-input"
+                      placeholder="e.g. Make the ending funnier, set it inside a bakery…"
                       value={refineQuery}
                       onChange={(e) => setRefineQuery(e.target.value)}
                       disabled={isRefining}
-                      style={{
-                        flex: 1,
-                        padding: '10px var(--space-md)',
-                        backgroundColor: 'var(--bg-tertiary)',
-                        border: '1px solid var(--border-default)',
-                        borderRadius: 'var(--radius-sm)',
-                        color: 'var(--text-primary)',
-                        fontSize: 'var(--text-sm)',
-                        outline: 'none',
-                      }}
                     />
-                    <Button variant="primary" onClick={handleRefineIdea} disabled={!refineQuery.trim() || isRefining}>
-                      {isRefining ? <RefreshCw className="animate-spin" size={14} /> : 'Refine'}
+                    <Button variant="primary" size="sm" onClick={handleRefineIdea} disabled={!refineQuery.trim() || isRefining}>
+                      {isRefining ? 'Refining…' : 'Refine'}
                     </Button>
                   </div>
-                </Card>
+                </div>
               )}
-            </div>
+            </>
           )}
         </div>
       </div>
     </div>
   );
 };
+
 export default IdeaGeneratorPage;

@@ -4,9 +4,9 @@ import { Scene } from '../types/scene';
 import { ImagePrompt, VideoPrompt } from '../types/prompt';
 import { SceneScript, NarrationStyle } from '../types/script';
 import { Character } from '../types/character';
-import { useSettingsStore } from '../store/useSettingsStore';
+import { formatNetworkError, useSettingsStore } from '../store/useSettingsStore';
+import { useAIStore } from '../store/useAIStore';
 
-// System prompts imports
 import { CHARACTER_DESIGNER_SYSTEM } from './prompts/characterDesigner';
 import { IDEA_GENERATOR_SYSTEM } from './prompts/ideaGenerator';
 import { SCENE_BREAKER_SYSTEM } from './prompts/sceneBreaker';
@@ -17,32 +17,51 @@ import { PROMPT_ENHANCER_SYSTEM } from './prompts/promptEnhancer';
 
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant';
-  content: string | any;
+  content: string | any[];
 }
 
-// Utility to extract JSON from AI response (dealing with potential markdown wrapping)
-// Also handles truncated JSON by attempting partial recovery.
+function estimateTokens(text: string): number {
+  const words = text.trim().split(/\s+/).filter(Boolean).length;
+  return Math.max(1, Math.ceil(words * 1.35));
+}
+
+function trackTokensFromMessages(messages: ChatMessage[], outputText: string, usageTokens?: number) {
+  if (typeof usageTokens === 'number' && usageTokens > 0) {
+    useAIStore.getState().addTokens(usageTokens);
+    return;
+  }
+  const inputText = messages
+    .map((m) =>
+      typeof m.content === 'string'
+        ? m.content
+        : m.content
+            .filter((part) => part?.type === 'text')
+            .map((part) => part.text || '')
+            .join(' ')
+    )
+    .join(' ');
+  useAIStore.getState().addTokens(estimateTokens(inputText) + estimateTokens(outputText));
+}
+
 function extractJSON(text: string): any {
   let cleaned = text.trim();
-  
-  // Remove markdown code blocks if present
+
   if (cleaned.startsWith('```')) {
     const endBlockIndex = cleaned.lastIndexOf('```');
     const firstLineEnd = cleaned.indexOf('\n');
-    if (firstLineEnd !== -1 && endBlockIndex !== -1) {
+    if (firstLineEnd !== -1 && endBlockIndex > firstLineEnd) {
       cleaned = cleaned.substring(firstLineEnd + 1, endBlockIndex).trim();
     }
   }
-  
-  // Locate the outermost JSON object/array
+
   const startBrace = cleaned.indexOf('{');
   const startBracket = cleaned.indexOf('[');
-  const start = startBrace !== -1 && (startBracket === -1 || startBrace < startBracket)
-    ? startBrace
-    : startBracket;
+  const start =
+    startBrace !== -1 && (startBracket === -1 || startBrace < startBracket)
+      ? startBrace
+      : startBracket;
 
   if (start !== -1) {
-    // Try largest possible slice first, then progressively shrink if JSON is truncated
     const endBrace = cleaned.lastIndexOf('}');
     const endBracket = cleaned.lastIndexOf(']');
     const end = Math.max(endBrace, endBracket);
@@ -50,27 +69,31 @@ function extractJSON(text: string): any {
       cleaned = cleaned.substring(start, end + 1);
     }
   }
-  
-  // First attempt — clean slice
+
   try {
     return JSON.parse(cleaned);
   } catch {
-    // Second attempt — truncated JSON recovery:
-    // Walk backwards from end, trying to close any unclosed brackets/braces
     const openers: string[] = [];
     let inString = false;
     let escape = false;
     for (const ch of cleaned) {
-      if (escape) { escape = false; continue; }
-      if (ch === '\\' && inString) { escape = true; continue; }
-      if (ch === '"') { inString = !inString; continue; }
+      if (escape) {
+        escape = false;
+        continue;
+      }
+      if (ch === '\\' && inString) {
+        escape = true;
+        continue;
+      }
+      if (ch === '"') {
+        inString = !inString;
+        continue;
+      }
       if (inString) continue;
       if (ch === '{' || ch === '[') openers.push(ch);
       else if (ch === '}' || ch === ']') openers.pop();
     }
-    // Close any still-open brackets
     let repaired = cleaned;
-    // Trim trailing incomplete string
     const lastQuote = repaired.lastIndexOf('"');
     const lastComma = repaired.lastIndexOf(',');
     if (lastComma > lastQuote) repaired = repaired.slice(0, lastComma);
@@ -82,8 +105,7 @@ function extractJSON(text: string): any {
     } catch (err) {
       console.error('Failed to parse JSON from AI response:', cleaned, err);
       throw new Error(
-        'AI response was not in a valid JSON format. ' +
-        'The response may have been cut short — try increasing Max Response Tokens in Settings.'
+        'AI response was not valid JSON. The output may have been cut short — try increasing Max Response Tokens in Settings.'
       );
     }
   }
@@ -91,20 +113,27 @@ function extractJSON(text: string): any {
 
 export function getProxyUrl(baseUrl: string): string {
   const isDev = import.meta.env.DEV;
+  const cleanUrl = baseUrl.trim().replace(/\/+$/, '');
   if (!isDev) {
-    return `${baseUrl}/chat/completions`;
+    return `${cleanUrl}/chat/completions`;
   }
-  
-  const cleanUrl = baseUrl.trim();
-  const match = cleanUrl.match(/^(https?):\/\/([^\/]+)(.*)$/);
+
+  const match = cleanUrl.match(/^(https?):\/\/([^/]+)(.*)$/);
   if (match) {
-    const protocol = match[1];
-    const host = match[2];
-    const rest = match[3];
+    const [, protocol, host, rest] = match;
     return `/api/proxy/${protocol}/${host}${rest}/chat/completions`;
   }
-  
-  return `${baseUrl}/chat/completions`;
+
+  return `${cleanUrl}/chat/completions`;
+}
+
+function toImageUrlPart(dataUrl: string) {
+  const mimeType = dataUrl.match(/data:([^;]+);/)?.[1] || 'image/jpeg';
+  const cleanBase64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
+  return {
+    type: 'image_url',
+    image_url: { url: `data:${mimeType};base64,${cleanBase64}` },
+  };
 }
 
 export class AIClient {
@@ -116,17 +145,21 @@ export class AIClient {
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
     };
-    
     if (provider.apiKey) {
       headers['Authorization'] = `Bearer ${provider.apiKey}`;
     }
-    
     return headers;
   }
 
-  async chat(messages: ChatMessage[], temperature?: number, maxTokensOverride?: number): Promise<string> {
+  async chat(
+    messages: ChatMessage[],
+    temperature?: number,
+    maxTokensOverride?: number,
+    signal?: AbortSignal
+  ): Promise<string> {
     const provider = this.getProvider();
-    
+    const settingsStore = useSettingsStore.getState();
+
     const body = {
       model: provider.model,
       messages,
@@ -135,22 +168,31 @@ export class AIClient {
       stream: false,
     };
 
-    const url = getProxyUrl(provider.baseUrl);
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: this.getHeaders(provider),
-      body: JSON.stringify(body),
-    });
+    let response: Response;
+    try {
+      response = await fetch(getProxyUrl(provider.baseUrl), {
+        method: 'POST',
+        headers: this.getHeaders(provider),
+        body: JSON.stringify(body),
+        signal,
+      });
+    } catch (err: any) {
+      if (err?.name === 'AbortError') throw err;
+      const friendly = formatNetworkError(err, provider);
+      settingsStore.setConnectionStatus('fail', friendly);
+      throw new Error(friendly);
+    }
 
     if (!response.ok) {
       const errorText = await response.text();
-      throw new Error(`AI API request failed: HTTP ${response.status} - ${errorText || 'Unknown error'}`);
+      const friendly = `AI API request failed: HTTP ${response.status} - ${errorText.slice(0, 260) || 'Unknown error'}`;
+      settingsStore.setConnectionStatus('fail', friendly);
+      throw new Error(friendly);
     }
 
-    // Read raw text — some providers (9Router, etc.) always stream even when stream:false
     const rawText = await response.text();
+    settingsStore.setConnectionStatus('ok', null);
 
-    // ── Strategy 1: Try plain JSON object ──────────────────────────────────────
     let parsedJson: any = null;
     let jsonParseError = false;
     try {
@@ -160,24 +202,22 @@ export class AIClient {
     }
 
     if (!jsonParseError && parsedJson !== null) {
-      // Valid JSON — extract content from OpenAI-compatible structure
       const content: string =
         parsedJson.choices?.[0]?.message?.content ??
         parsedJson.choices?.[0]?.text ??
         '';
-      if (content) return content;
-      // JSON was valid but content was empty — surface a clear error
+      if (content) {
+        trackTokensFromMessages(messages, content, parsedJson.usage?.total_tokens);
+        return content;
+      }
       const finishReason = parsedJson.choices?.[0]?.finish_reason ?? 'unknown';
       throw new Error(
-        `AI returned an empty response (finish_reason: "${finishReason}"). ` +
-        `Try increasing Max Response Tokens in Settings or simplifying the prompt.`
+        `AI returned an empty response (finish_reason: "${finishReason}"). Try increasing Max Response Tokens in Settings.`
       );
     }
 
-    // ── Strategy 2: SSE stream lines (data: {...}) ────────────────────────────
     let fullText = '';
-    const lines = rawText.split('\n');
-    for (const line of lines) {
+    for (const line of rawText.split('\n')) {
       const trimmed = line.trim();
       if (!trimmed || trimmed === 'data: [DONE]') continue;
       if (trimmed.startsWith('data: ')) {
@@ -189,11 +229,15 @@ export class AIClient {
             '';
           fullText += chunk;
         } catch {
-          // skip unparseable SSE chunk
+          // ignore malformed SSE chunk
         }
       }
     }
-    if (fullText) return fullText;
+
+    if (fullText) {
+      trackTokensFromMessages(messages, fullText);
+      return fullText;
+    }
 
     throw new Error(`Unexpected response format from AI API: ${rawText.slice(0, 200)}`);
   }
@@ -201,10 +245,12 @@ export class AIClient {
   async chatStream(
     messages: ChatMessage[],
     onChunk: (text: string) => void,
-    temperature?: number
+    temperature?: number,
+    signal?: AbortSignal
   ): Promise<string> {
     const provider = this.getProvider();
-    
+    const settingsStore = useSettingsStore.getState();
+
     const body = {
       model: provider.model,
       messages,
@@ -213,21 +259,33 @@ export class AIClient {
       stream: true,
     };
 
-    const url = getProxyUrl(provider.baseUrl);
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: this.getHeaders(provider),
-      body: JSON.stringify(body),
-    });
+    let response: Response;
+    try {
+      response = await fetch(getProxyUrl(provider.baseUrl), {
+        method: 'POST',
+        headers: this.getHeaders(provider),
+        body: JSON.stringify(body),
+        signal,
+      });
+    } catch (err: any) {
+      if (err?.name === 'AbortError') throw err;
+      const friendly = formatNetworkError(err, provider);
+      settingsStore.setConnectionStatus('fail', friendly);
+      throw new Error(friendly);
+    }
 
     if (!response.ok) {
       const errorText = await response.text();
-      throw new Error(`AI API streaming request failed: HTTP ${response.status} - ${errorText}`);
+      const friendly = `AI API streaming request failed: HTTP ${response.status} - ${errorText.slice(0, 260)}`;
+      settingsStore.setConnectionStatus('fail', friendly);
+      throw new Error(friendly);
     }
+
+    settingsStore.setConnectionStatus('ok', null);
 
     const reader = response.body?.getReader();
     if (!reader) {
-      throw new Error('Response body is not readable for streaming');
+      throw new Error('Response body is not readable for streaming.');
     }
 
     const decoder = new TextDecoder('utf-8');
@@ -240,35 +298,60 @@ export class AIClient {
 
       buffer += decoder.decode(value, { stream: true });
       const lines = buffer.split('\n');
-      
-      // Keep the last partial line in the buffer
       buffer = lines.pop() || '';
 
       for (const line of lines) {
         const cleanLine = line.trim();
-        if (!cleanLine) continue;
-        if (cleanLine === 'data: [DONE]') continue;
-
+        if (!cleanLine || cleanLine === 'data: [DONE]') continue;
         if (cleanLine.startsWith('data: ')) {
           try {
-            const jsonStr = cleanLine.substring(6);
-            const parsed = JSON.parse(jsonStr);
+            const parsed = JSON.parse(cleanLine.substring(6));
             const contentChunk = parsed.choices?.[0]?.delta?.content || '';
             if (contentChunk) {
               fullText += contentChunk;
               onChunk(contentChunk);
             }
-          } catch (e) {
-            // Ignore parse errors on incomplete stream lines
+          } catch {
+            // ignore incomplete SSE line
           }
         }
       }
     }
 
+    trackTokensFromMessages(messages, fullText);
     return fullText;
   }
 
-  // Generate video ideas pipeline
+  private buildUserContent(
+    text: string,
+    characterImages?: string[],
+    sceneImage?: string
+  ): string | any[] {
+    const validCharImages = (characterImages || []).filter(
+      (img) => Boolean(img) && !img.startsWith('data:image/svg+xml')
+    ).slice(0, 3);
+    const hasSceneImage = Boolean(sceneImage) && !sceneImage!.startsWith('data:image/svg+xml');
+
+    if (validCharImages.length === 0 && !hasSceneImage) return text;
+
+    const contentParts: any[] = [{ type: 'text', text }];
+
+    if (hasSceneImage && sceneImage) {
+      contentParts[0].text +=
+        '\n\n[A generated STILL scene frame is attached below. Match motion, dialogue, and details accurately to this exact image.]';
+      contentParts.push(toImageUrlPart(sceneImage));
+    }
+
+    if (validCharImages.length > 0) {
+      contentParts[0].text += `\n\n[${validCharImages.length} character reference image${validCharImages.length > 1 ? 's are' : ' is'} attached below. Preserve their faces, outfits, colors, and accessories consistently.]`;
+      validCharImages.forEach((img) => {
+        contentParts.push(toImageUrlPart(img));
+      });
+    }
+
+    return contentParts;
+  }
+
   async generateIdeas(input: {
     category: string;
     theme: string;
@@ -304,45 +387,6 @@ Provide 3 diverse ideas following the specified format.
     return result.ideas || [];
   }
 
-  // Build a user message content that optionally includes a character reference image and/or generated scene image
-  private buildUserContent(text: string, characterImages?: string[], sceneImage?: string): string | any[] {
-    const hasCharImages = !!characterImages && characterImages.length > 0;
-    const hasSceneImage = !!sceneImage;
-
-    if (!hasCharImages && !hasSceneImage) return text;
-
-    const contentParts: any[] = [
-      {
-        type: 'text',
-        text: text,
-      }
-    ];
-
-    if (hasSceneImage) {
-      const mimeType = sceneImage.match(/data:([^;]+);/)?.[1] || 'image/jpeg';
-      const cleanBase64 = sceneImage.includes(',') ? sceneImage.split(',')[1] : sceneImage;
-      contentParts[0].text += `\n\n[A generated STILL scene image is attached below. Use it to coordinate motion and narration prompts to perfectly match this visual context.]`;
-      contentParts.push({
-        type: 'image_url',
-        image_url: { url: `data:${mimeType};base64,${cleanBase64}` },
-      });
-    }
-
-    if (hasCharImages) {
-      const firstImage = characterImages[0];
-      const mimeType = firstImage.match(/data:([^;]+);/)?.[1] || 'image/jpeg';
-      const cleanBase64 = firstImage.includes(',') ? firstImage.split(',')[1] : firstImage;
-      contentParts[0].text += `\n\n[A reference image of the character is attached below. Use it to maintain visual consistency in all scene descriptions and prompts.]`;
-      contentParts.push({
-        type: 'image_url',
-        image_url: { url: `data:${mimeType};base64,${cleanBase64}` },
-      });
-    }
-
-    return contentParts;
-  }
-
-  // Generate storyboard scenes from an idea
   async generateStoryboard(
     idea: Idea,
     characterSnippet?: string,
@@ -356,13 +400,12 @@ Hook line: ${idea.hookLine}
 Target Emotion: ${idea.targetEmotion}
 Scenes preview: ${idea.scenes_preview.join(' -> ')}
 
-${characterSnippet ? `Character description: ${characterSnippet}` : ''}
+${characterSnippet ? `Characters: ${characterSnippet}` : ''}
 
 Return exactly 6 scenes matching the Hook -> Setup -> Rising Action -> Climax -> Resolution -> Ending arc.
 `;
 
     const userContent = this.buildUserContent(promptText, characterImages);
-
     const responseText = await this.chat(
       [
         { role: 'system', content: SCENE_BREAKER_SYSTEM },
@@ -376,7 +419,6 @@ Return exactly 6 scenes matching the Hook -> Setup -> Rising Action -> Climax ->
     return result.scenes || [];
   }
 
-  // Generate visual image prompt for a scene
   async generateImagePrompt(params: {
     sceneNumber: number;
     sceneBeat: string;
@@ -388,11 +430,11 @@ Return exactly 6 scenes matching the Hook -> Setup -> Rising Action -> Climax ->
     lightingConfig: string;
     stylePreset: string;
     characterSnippet?: string;
-    characterImages?: string[];  // base64 reference images
+    characterImages?: string[];
     customModifiers?: string[];
     negativePrompt?: string;
     aspectRatio?: string;
-    previousScenePrompt?: string; // Prompt text of the previous scene to maintain continuity
+    previousScenePrompt?: string;
   }): Promise<Omit<ImagePrompt, 'id' | 'sceneId' | 'createdAt'>> {
     const promptText = `
 Generate a master image prompt for Scene ${params.sceneNumber} (${params.sceneBeat}):
@@ -400,22 +442,21 @@ Description: ${params.sceneDescription}
 Setting: ${params.setting}
 Action: ${params.action}
 Atmosphere Mood: ${params.mood}
-Camera details: ${params.cameraConfig}
-Lighting details: ${params.lightingConfig}
+Camera & Lens Rig: ${params.cameraConfig}
+Lighting & Atmosphere Rig: ${params.lightingConfig}
 Style Preset details: ${params.stylePreset}
-${params.aspectRatio ? `Aspect Ratio Target: ${params.aspectRatio}. CRITICAL: The entire assembled prompt MUST reflect ${params.aspectRatio} framing. Start assembledPrompt with the orientation tag.` : ''}
-${params.characterSnippet ? `Character description (text): ${params.characterSnippet}` : ''}
-${params.characterImages && params.characterImages.length > 0 ? `[Character reference image attached — prioritize the visual details from the image over the text description for accuracy]` : ''}
-${params.previousScenePrompt ? `[PREVIOUS SCENE PROMPT FOR CONTINUITY]: "${params.previousScenePrompt}"\nCarry over clothes, items, and style tags verbatim from this previous prompt unless explicitly changed.` : ''}
+${params.aspectRatio ? `Aspect Ratio Target: ${params.aspectRatio}. CRITICAL: Start assembledPrompt with the orientation tag matching ${params.aspectRatio}.` : ''}
+${params.characterSnippet ? `Character(s) (text): ${params.characterSnippet}` : ''}
+${params.characterImages && params.characterImages.length > 0 ? '[Character reference image(s) attached — prioritize visual accuracy from the images]' : ''}
+${params.previousScenePrompt ? `[PREVIOUS SCENE PROMPT FOR CONTINUITY]: "${params.previousScenePrompt}"\nCarry over wardrobe, props, and style verbatim unless changed.` : ''}
 ${params.customModifiers && params.customModifiers.length > 0 ? `Custom Modifiers: ${params.customModifiers.join(', ')}` : ''}
 ${params.negativePrompt ? `Exclude: ${params.negativePrompt}` : ''}
 `;
 
     const userContent = this.buildUserContent(promptText, params.characterImages);
-
     const responseText = await this.chat([
       { role: 'system', content: IMAGE_PROMPTER_SYSTEM },
-      { role: 'user', content: userContent }
+      { role: 'user', content: userContent },
     ]);
 
     const result = extractJSON(responseText);
@@ -435,7 +476,6 @@ ${params.negativePrompt ? `Exclude: ${params.negativePrompt}` : ''}
     };
   }
 
-  // Generate video prompt for a scene
   async generateVideoPrompt(params: {
     sceneNumber: number;
     sceneDescription: string;
@@ -444,30 +484,29 @@ ${params.negativePrompt ? `Exclude: ${params.negativePrompt}` : ''}
     cameraConfig: string;
     lightingConfig: string;
     characterSnippet?: string;
-    characterImages?: string[];  // base64 reference images
-    sceneImage?: string;         // base64 generated scene image
+    characterImages?: string[];
+    sceneImage?: string;
     continuityNote?: string;
     aspectRatio?: string;
   }): Promise<Omit<VideoPrompt, 'id' | 'sceneId' | 'createdAt'>> {
     const promptText = `
-Write video generation prompts for Scene ${params.sceneNumber}:
+Write video generation motion prompts for Scene ${params.sceneNumber}:
 Description: ${params.sceneDescription}
 Setting: ${params.setting}
 Action taking place: ${params.action}
-Camera Config: ${params.cameraConfig}
-Lighting setup: ${params.lightingConfig}
-${params.aspectRatio ? `Aspect Ratio Target: ${params.aspectRatio}. CRITICAL: ALL prompt variants (veoPrompt, runwayPrompt, klingPrompt, generalPrompt) MUST start with the aspect ratio framing tag matching ${params.aspectRatio}.` : ''}
-${params.characterSnippet ? `Character description (text): ${params.characterSnippet}` : ''}
-${params.characterImages && params.characterImages.length > 0 ? `[Character reference image attached — use it for visual accuracy]` : ''}
-${params.sceneImage ? `[Generated STILL scene image attached — write motion prompts that animate this starting image frame accurately]` : ''}
+Camera & Lens Rig: ${params.cameraConfig}
+Lighting & Atmosphere Rig: ${params.lightingConfig}
+${params.aspectRatio ? `Aspect Ratio Target: ${params.aspectRatio}. CRITICAL: ALL prompt variants (veoPrompt, runwayPrompt, klingPrompt, wanLtxPrompt, generalPrompt) MUST begin with the framing tag matching ${params.aspectRatio}.` : ''}
+${params.characterSnippet ? `Character(s) (text): ${params.characterSnippet}` : ''}
+${params.characterImages && params.characterImages.length > 0 ? '[Character reference image(s) attached — preserve visual identity]' : ''}
+${params.sceneImage ? '[Generated STILL scene frame attached — animate directly from this starting image]' : ''}
 ${params.continuityNote ? `Continuity from previous scene: ${params.continuityNote}` : ''}
 `;
 
     const userContent = this.buildUserContent(promptText, params.characterImages, params.sceneImage);
-
     const responseText = await this.chat([
       { role: 'system', content: VIDEO_PROMPTER_SYSTEM },
-      { role: 'user', content: userContent }
+      { role: 'user', content: userContent },
     ]);
 
     const result = extractJSON(responseText);
@@ -475,6 +514,7 @@ ${params.continuityNote ? `Continuity from previous scene: ${params.continuityNo
       veoPrompt: result.veoPrompt || '',
       runwayPrompt: result.runwayPrompt || '',
       klingPrompt: result.klingPrompt || '',
+      wanLtxPrompt: result.wanLtxPrompt || result.generalPrompt || '',
       generalPrompt: result.generalPrompt || '',
       motionBreakdown: result.motionBreakdown || { seconds_0_3: '', seconds_3_7: '', seconds_7_10: '' },
       camera: result.camera || { type: 'MS', movement: 'static', speed: 'medium' },
@@ -482,38 +522,38 @@ ${params.continuityNote ? `Continuity from previous scene: ${params.continuityNo
     };
   }
 
-  // Generate narration script and sound effects for a scene
   async generateScript(params: {
     sceneNumber: number;
     sceneDescription: string;
     action: string;
     narrationStyle: NarrationStyle;
     characterSnippet?: string;
-    characterImages?: string[];  // base64 reference images
-    sceneImage?: string;         // base64 generated scene image
+    characterImages?: string[];
+    sceneImage?: string;
   }): Promise<Omit<SceneScript, 'id' | 'sceneId' | 'createdAt'>> {
     const promptMessage = `
 Write a 10-second narration script for Scene ${params.sceneNumber} in style "${params.narrationStyle}":
 Description: ${params.sceneDescription}
 Visual Action: ${params.action}
 ${params.characterSnippet ? `Character details: ${params.characterSnippet}` : ''}
-${params.sceneImage ? `[Generated STILL scene image attached — make sure the tone and narration timing match this exact visual context]` : ''}
+${params.sceneImage ? '[Generated STILL scene frame attached — align tone and pacing with the exact image]' : ''}
 
 Ensure narration is strictly 25 words or less!
 `;
 
     const userContent = this.buildUserContent(promptMessage, params.characterImages, params.sceneImage);
-
     const responseText = await this.chat([
       { role: 'system', content: SCRIPT_WRITER_SYSTEM },
-      { role: 'user', content: userContent }
+      { role: 'user', content: userContent },
     ]);
 
     const result = extractJSON(responseText);
+    const narration = result.narration || '';
+    const words = narration.trim().split(/\s+/).filter(Boolean).length;
     return {
-      narration: result.narration || '',
-      wordCount: result.wordCount || (result.narration?.split(/\s+/).length || 0),
-      estimatedDuration: result.estimatedDuration || ((result.narration?.split(/\s+/).length || 0) * 0.4),
+      narration,
+      wordCount: result.wordCount || words,
+      estimatedDuration: result.estimatedDuration || Number((words * 0.4).toFixed(1)),
       visualAction: result.visualAction || params.action,
       soundEffects: result.soundEffects || [],
       musicMood: result.musicMood || '',
@@ -524,30 +564,42 @@ Ensure narration is strictly 25 words or less!
     };
   }
 
-  // Refine and enhance a prompt text
   async enhancePromptText(rawPrompt: string): Promise<string> {
-    const promptMessage = `Enhance this prompt: "${rawPrompt}"`;
     const responseText = await this.chat([
       { role: 'system', content: PROMPT_ENHANCER_SYSTEM },
-      { role: 'user', content: promptMessage }
+      { role: 'user', content: `Enhance this prompt: "${rawPrompt}"` },
     ]);
 
     const result = extractJSON(responseText);
     return result.enhancedPrompt || rawPrompt;
   }
 
-  // Character generator from text
-  async generateCharacter(rawInput: string): Promise<Omit<Character, 'id' | 'createdAt' | 'updatedAt' | 'variants' | 'referenceImages' | 'promptSnippet'>> {
-    const promptMessage = `Analyze this description and structure a character sheet profile: "${rawInput}"`;
+  async tweakPrompt(
+    currentPrompt: string,
+    instruction: string,
+    kind: 'image' | 'video' | 'script' = 'image'
+  ): Promise<string> {
+    const system = `You are a precision prompt editor for AI ${kind} generation. Revise ONLY what the user asked for while preserving character continuity, wardrobe, aspect ratio tag, and camera/lighting style. Return plain revised text ONLY with no markdown fences, quotes, or commentary.`;
+    const responseText = await this.chat([
+      { role: 'system', content: system },
+      {
+        role: 'user',
+        content: `CURRENT PROMPT:\n${currentPrompt}\n\nCHANGE REQUEST:\n${instruction}`,
+      },
+    ]);
+    return responseText.trim().replace(/^["']|["']$/g, '');
+  }
+
+  async generateCharacter(
+    rawInput: string
+  ): Promise<Omit<Character, 'id' | 'createdAt' | 'updatedAt' | 'variants' | 'referenceImages' | 'promptSnippet'>> {
     const responseText = await this.chat([
       { role: 'system', content: CHARACTER_DESIGNER_SYSTEM },
-      { role: 'user', content: promptMessage }
+      { role: 'user', content: `Analyze this description and structure a character sheet profile: "${rawInput}"` },
     ]);
-
     return extractJSON(responseText);
   }
 
-  // Decompile an existing script to a visual concept/idea
   async decompileScriptToIdea(params: {
     scriptText: string;
     modifyInstruction?: string;
@@ -562,7 +614,7 @@ ${params.modifyInstruction ? `The user wants to modify or style the idea with th
 
 Decompile this script into a structured visual concept. Create a catchy title, summarize the core concept, extract the opening hook line, rate the hook strength (1-10), define the target emotion, and provide a 6-scene sequential preview summarizing how this script flows visually.
 
-Always output your response in this exact JSON format (do not include markdown wrapping or extra text, just raw JSON):
+Always output raw JSON only:
 {
   "ideas": [
     {
@@ -571,14 +623,7 @@ Always output your response in this exact JSON format (do not include markdown w
       "hookLine": "Opening hook line",
       "hookScore": 8,
       "targetEmotion": "Target emotion",
-      "scenes_preview": [
-        "Scene 1 preview",
-        "Scene 2 preview",
-        "Scene 3 preview",
-        "Scene 4 preview",
-        "Scene 5 preview",
-        "Scene 6 preview"
-      ]
+      "scenes_preview": ["Scene 1", "Scene 2", "Scene 3", "Scene 4", "Scene 5", "Scene 6"]
     }
   ]
 }
@@ -586,18 +631,16 @@ Always output your response in this exact JSON format (do not include markdown w
 
     const responseText = await this.chat(
       [
-        { role: 'system', content: 'You are a senior creative director and script analyst. Your job is to extract high-retention visual concept ideas from scripts.' },
-        { role: 'user', content: promptMessage }
+        { role: 'system', content: 'You are a senior creative director and script analyst.' },
+        { role: 'user', content: promptMessage },
       ],
       undefined,
       16384
     );
-
     const result = extractJSON(responseText);
     return result.ideas || [];
   }
 
-  // Decompile and compress/map a script directly into a 6-scene storyboard
   async decompileScriptToStoryboard(params: {
     scriptText: string;
     characterSnippet?: string;
@@ -608,39 +651,23 @@ Analyze the following video script:
 ${params.scriptText}
 ---
 
-${params.characterSnippet ? `Incorporate this character reference: ${params.characterSnippet}` : ''}
+${params.characterSnippet ? `Incorporate these characters: ${params.characterSnippet}` : ''}
 
-Decompile and compress or map this script directly into exactly 6 cinematic storyboard scenes.
-Each scene must map directly to a specific beat of the classic story arc:
-1. Hook (Scene 1)
-2. Setup (Scene 2)
-3. Rising Action (Scene 3)
-4. Climax (Scene 4)
-5. Resolution (Scene 5)
-6. Ending / Call to Action (Scene 6)
+Decompile and map this script directly into exactly 6 cinematic storyboard scenes (hook, setup, rising_action, climax, resolution, ending).
 
-Always output your response in this exact JSON format (do not include markdown wrapping or extra text, just raw JSON):
+Always output raw JSON only:
 {
   "scenes": [
     {
       "sceneNumber": 1,
       "title": "Scene Title",
-      "storyBeat": "hook", // 'hook', 'setup', 'rising_action', 'climax', 'resolution', 'ending'
-      "description": "Short overall description of what happens in this part of the script",
-      "setting": "Specific environment, background, location details derived from the script",
-      "action": "Detailed action character performs or event that transpires in this scene",
+      "storyBeat": "hook",
+      "description": "Short overall description",
+      "setting": "Specific environment details",
+      "action": "Detailed action in this scene",
       "mood": "Atmospheric mood keywords",
-      "camera": {
-        "shotType": "CU", // ECU, CU, MCU, MS, MLS, LS, ELS, OTS, POV, aerial, low_angle, high_angle, dutch
-        "angle": "eye_level", // eye_level, low, high, birds_eye, worms_eye, dutch, overhead, ground_level
-        "movement": "static", // static, pan_left, pan_right, tilt_up, etc.
-        "movementSpeed": "medium"
-      },
-      "lighting": {
-        "setup": "natural", // natural, golden_hour, blue_hour, neon, etc.
-        "temperature": 5000,
-        "mood": "atmospheric mood keywords"
-      }
+      "camera": { "shotType": "CU", "angle": "eye_level", "movement": "static", "movementSpeed": "medium" },
+      "lighting": { "setup": "natural", "temperature": 5000, "mood": "atmospheric mood" }
     }
   ]
 }
@@ -648,51 +675,40 @@ Always output your response in this exact JSON format (do not include markdown w
 
     const responseText = await this.chat(
       [
-        { role: 'system', content: 'You are a cinematic director and script analyst. Your job is to partition and map script transcripts directly into 6 logical visual storyboard scenes.' },
-        { role: 'user', content: promptMessage }
+        { role: 'system', content: 'You are a cinematic director and script analyst.' },
+        { role: 'user', content: promptMessage },
       ],
       undefined,
       16384
     );
-
     const result = extractJSON(responseText);
     return result.scenes || [];
   }
 
-  // Analyze a character reference image and extract visual attributes
   async analyzeCharacterImage(imageBase64: string): Promise<any> {
-    // Strip data URL prefix if present
-    const cleanBase64 = imageBase64.includes(',') ? imageBase64.split(',')[1] : imageBase64;
-    const mimeType = imageBase64.match(/data:([^;]+);/)?.[1] || 'image/jpeg';
-
     const promptMessage = [
       {
         type: 'text',
-        text: 'Analyze this character reference image. Extract and structure their visual attributes into the requested JSON format. Ensure details are highly descriptive to help text-to-image models reproduce this character accurately.',
+        text: 'Analyze this character reference image. Extract and structure their visual attributes into the requested JSON format for text-to-image consistency.',
       },
-      {
-        type: 'image_url',
-        image_url: {
-          url: `data:${mimeType};base64,${cleanBase64}`,
-        },
-      },
+      toImageUrlPart(imageBase64),
     ];
 
     const systemPrompt = `
 You are a professional character concept designer and visual inspector.
-Analyze the provided character image and return a JSON structure matching this format exactly (do not include markdown code wrapping or extra text, output raw JSON):
+Return raw JSON only:
 {
   "name": "Suggested Character Name",
-  "alias": "suggestedshortalias", // all lowercase, alphanumeric only, no spaces
+  "alias": "suggestedshortalias",
   "appearance": {
-    "body": "Describe their physical build, height description, age range, body type",
-    "face": "Describe facial features, eye shape/color, hair style/color, expression details",
-    "clothing": "Describe their clothing garments, layers, fabrics, and styling",
-    "accessories": "Describe any hats, eyewear, jewelry, or props they are holding",
-    "colors": ["List of main color names in their palette"],
-    "distinguishingFeatures": "Describe any unique hallmarks: scars, moles, highlights, clothing patterns"
+    "body": "Physical build, height, age range",
+    "face": "Facial features, eyes, hair, expression",
+    "clothing": "Garments, layers, fabrics, styling",
+    "accessories": "Hats, eyewear, jewelry, props",
+    "colors": ["Main color names"],
+    "distinguishingFeatures": "Unique hallmarks"
   },
-  "personality": "Describe their attitude, posture style, or character archetype"
+  "personality": "Attitude, posture, archetype"
 }
 `;
 
@@ -700,7 +716,6 @@ Analyze the provided character image and return a JSON structure matching this f
       { role: 'system', content: systemPrompt },
       { role: 'user', content: promptMessage },
     ]);
-
     return extractJSON(responseText);
   }
 }

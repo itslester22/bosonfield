@@ -1,5 +1,4 @@
-import React, { useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import React, { useEffect, useId, useRef } from 'react';
 import { X } from 'lucide-react';
 
 interface ModalProps {
@@ -8,6 +7,7 @@ interface ModalProps {
   title: string;
   children: React.ReactNode;
   size?: 'sm' | 'md' | 'lg' | 'xl';
+  closeOnBackdrop?: boolean;
 }
 
 export const Modal: React.FC<ModalProps> = ({
@@ -16,110 +16,92 @@ export const Modal: React.FC<ModalProps> = ({
   title,
   children,
   size = 'md',
+  closeOnBackdrop = true,
 }) => {
-  // Prevent body scroll when modal is open
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const pointerDownOnBackdropRef = useRef(false);
+
   useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+
     if (isOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = 'unset';
+      if (!dialog.open) {
+        dialog.showModal();
+      }
+    } else if (dialog.open) {
+      dialog.returnValue = '';
+      dialog.close();
     }
-    return () => {
-      document.body.style.overflow = 'unset';
-    };
   }, [isOpen]);
 
-  const sizes = {
-    sm: '400px',
-    md: '600px',
-    lg: '800px',
-    xl: '1000px',
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+
+    const handleClose = () => {
+      dialog.returnValue = '';
+      onClose();
+    };
+
+    const handleCancel = (e: Event) => {
+      e.preventDefault();
+      onClose();
+    };
+
+    dialog.addEventListener('close', handleClose);
+    dialog.addEventListener('cancel', handleCancel);
+    return () => {
+      dialog.removeEventListener('close', handleClose);
+      dialog.removeEventListener('cancel', handleCancel);
+    };
+  }, [onClose]);
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDialogElement>) => {
+    if (!closeOnBackdrop) return;
+    pointerDownOnBackdropRef.current = e.target === dialogRef.current;
   };
 
-  const backdropStyle: React.CSSProperties = {
-    position: 'fixed',
-    top: 0,
-    left: 0,
-    width: '100vw',
-    height: '100vh',
-    backgroundColor: 'rgba(5, 5, 8, 0.85)',
-    backdropFilter: 'blur(4px)',
-    WebkitBackdropFilter: 'blur(4px)',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 999,
-    padding: 'var(--space-md)',
+  const handlePointerUp = (e: React.PointerEvent<HTMLDialogElement>) => {
+    if (!closeOnBackdrop) return;
+    // Fallback for browsers without closedby="any" (e.g., Safari)
+    if (pointerDownOnBackdropRef.current && e.target === dialogRef.current) {
+      onClose();
+    }
+    pointerDownOnBackdropRef.current = false;
   };
 
-  const modalStyle: React.CSSProperties = {
-    backgroundColor: 'var(--bg-secondary)',
-    border: '1px solid var(--border-default)',
-    borderRadius: 'var(--radius-lg)',
-    boxShadow: 'var(--shadow-lg)',
-    width: '100%',
-    maxWidth: sizes[size],
-    maxHeight: '90vh',
-    display: 'flex',
-    flexDirection: 'column',
-    overflow: 'hidden',
-  };
-
-  const headerStyle: React.CSSProperties = {
-    padding: 'var(--space-md) var(--space-lg)',
-    borderBottom: '1px solid var(--border-subtle)',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  };
-
-  const bodyStyle: React.CSSProperties = {
-    padding: 'var(--space-lg)',
-    overflowY: 'auto',
-    flex: 1,
-  };
+  const dialogAttrs: Record<string, any> = closeOnBackdrop ? { closedby: 'any' } : {};
 
   return (
-    <AnimatePresence>
+    <dialog
+      ref={dialogRef}
+      className="bf-dialog"
+      data-size={size}
+      aria-labelledby={titleId}
+      onPointerDown={handlePointerDown}
+      onPointerUp={handlePointerUp}
+      {...dialogAttrs}
+    >
       {isOpen && (
-        <motion.div
-          style={backdropStyle}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          onClick={onClose}
-        >
-          <motion.div
-            style={modalStyle}
-            initial={{ scale: 0.95, y: 15, opacity: 0 }}
-            animate={{ scale: 1, y: 0, opacity: 1 }}
-            exit={{ scale: 0.95, y: 15, opacity: 0 }}
-            transition={{ duration: 0.2, ease: 'easeOut' }}
-            onClick={(e) => e.stopPropagation()} // Stop propagation
-          >
-            <div style={headerStyle}>
-              <h3 style={{ margin: 0, fontSize: 'var(--text-lg)' }}>{title}</h3>
-              <button
-                onClick={onClose}
-                style={{
-                  color: 'var(--text-secondary)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  padding: '4px',
-                  borderRadius: 'var(--radius-sm)',
-                  transition: 'background var(--duration-fast)',
-                }}
-                onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--bg-hover)'}
-                onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
-              >
-                <X size={18} />
-              </button>
-            </div>
-            <div style={bodyStyle}>{children}</div>
-          </motion.div>
-        </motion.div>
+        <>
+          <div className="bf-dialog-header">
+            <h3 id={titleId} className="bf-dialog-title">
+              {title}
+            </h3>
+            <button
+              type="button"
+              className="bf-dialog-close"
+              onClick={onClose}
+              aria-label="Close dialog"
+            >
+              <X size={18} />
+            </button>
+          </div>
+          <div className="bf-dialog-body">{children}</div>
+        </>
       )}
-    </AnimatePresence>
+    </dialog>
   );
 };

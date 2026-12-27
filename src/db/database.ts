@@ -2,12 +2,14 @@ import Dexie, { Table } from 'dexie';
 import { Project } from '../types/project';
 import { Character } from '../types/character';
 import { AppSettings } from '../types/settings';
+import { DEMO_CHARACTER, DEMO_PROJECT } from '../utils/demoProject';
 
 export interface ChatMessage {
   id: string;
   projectId: string;
   sender: 'user' | 'assistant';
   text: string;
+  images?: string[];
   timestamp: Date;
   tokensUsed?: number;
 }
@@ -35,7 +37,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
       },
       {
         id: 'ollama',
-        name: 'Local Ollama (Ollama/LM Studio)',
+        name: 'Local Ollama (Ollama / LM Studio)',
         apiKey: 'ollama',
         baseUrl: 'http://localhost:11434/v1',
         model: 'llama3',
@@ -53,28 +55,28 @@ export const DEFAULT_SETTINGS: AppSettings = {
       },
       {
         id: '9router',
-        name: '9Router (Local Unified Proxy)',
+        name: '9Router (Advanced Local Proxy)',
         apiKey: '9router',
         baseUrl: 'http://localhost:20128/v1',
         model: 'claude-3-5-sonnet',
         temperature: 0.7,
         maxTokens: 8192,
-      }
+      },
     ],
     activeProviderId: 'gemini',
   },
   ui: {
     theme: 'dark',
-    accentColor: '#7c5cfc',
+    accentColor: '#e89b3c',
     sidebarCollapsed: false,
   },
   defaults: {
     sceneDuration: 10,
     sceneCount: 6,
-    platform: 'tiktok',
+    platform: 'youtube_shorts',
     imageGenerator: 'gemini',
     videoGenerator: 'veo',
-  }
+  },
 };
 
 export class VideoStudioDatabase extends Dexie {
@@ -96,11 +98,31 @@ export class VideoStudioDatabase extends Dexie {
 
 export const db = new VideoStudioDatabase();
 
-// Seed function to initialize default settings
+const DEMO_SEED_FLAG = 'bosonfield_demo_seeded';
+
 export async function seedDatabase() {
   const existingSettings = await db.settings.get('app_settings');
   if (!existingSettings) {
     await db.settings.put({ key: 'app_settings', value: DEFAULT_SETTINGS });
-    console.log('Seeded default application settings.');
+  }
+
+  // Seed a complete sample project once when database is empty so first-time users can explore immediately
+  try {
+    const alreadySeeded = typeof localStorage !== 'undefined' && localStorage.getItem(DEMO_SEED_FLAG) === '1';
+    if (!alreadySeeded) {
+      const projectCount = await db.projects.count();
+      if (projectCount === 0) {
+        const existingChar = await db.characters.get(DEMO_CHARACTER.id);
+        if (!existingChar) {
+          await db.characters.put(DEMO_CHARACTER);
+        }
+        await db.projects.put(DEMO_PROJECT);
+      }
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(DEMO_SEED_FLAG, '1');
+      }
+    }
+  } catch (err) {
+    console.warn('Could not seed demo project:', err);
   }
 }

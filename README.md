@@ -37,10 +37,6 @@ Bosonfield is a local-first web studio that directs your AI video workflow end-t
 
 ![Bosonfield Storyboard View](screenshots/storyboard_desktop.png)
 
-<p align="center">
-  <img src="screenshots/dashboard_mobile_portrait.png" alt="Bosonfield Mobile Dashboard" width="320" />
-</p>
-
 ---
 
 ## Tech Stack

@@ -1,24 +1,36 @@
 import React, { useEffect, useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
+import {
+  CheckCircle2,
+  Circle,
+  Copy,
+  Download,
+  FileText,
+  Film,
+  Play,
+} from 'lucide-react';
+import { toast } from 'sonner';
 import { useProjectStore } from '../store/useProjectStore';
 import { useCharacterStore } from '../store/useCharacterStore';
 import { useUIStore } from '../store/useUIStore';
-import { Card } from '../components/common/Card';
+import { downloadFile, exportToMarkdown, exportToScriptText } from '../utils/exportFormats';
+import { exportProjectToFile } from '../utils/projectBackup';
 import { Button } from '../components/common/Button';
-import { Badge } from '../components/common/Badge';
-import { LoadingSpinner } from '../components/common/LoadingSpinner';
 import { CopyButton } from '../components/common/CopyButton';
-import { Download, FileText, CheckCircle2, Circle, Copy, Sparkles, ExternalLink } from 'lucide-react';
-import { toast } from 'sonner';
-import { exportToMarkdown, exportToScriptText, downloadFile } from '../utils/exportFormats';
+import { LoadingSpinner } from '../components/common/LoadingSpinner';
+import { AnimaticModal } from '../components/studio/AnimaticModal';
+
+type VideoPlatformKey = 'veo' | 'kling' | 'wanLtx' | 'runway' | 'general';
 
 export const ExportPage: React.FC = () => {
   const { projectId } = useParams<{ projectId: string }>();
+  const navigate = useNavigate();
   const { activeProject, loadProjectById } = useProjectStore();
   const { characters, loadCharacters } = useCharacterStore();
-  const { setActiveProjectId, setActivePage } = useUIStore();
+  const { setActiveProjectId, setActiveSceneIndex, setActivePage } = useUIStore();
 
-  const [activePlatformFilter, setActivePlatformFilter] = useState<'veo' | 'runway' | 'kling'>('veo');
+  const [videoFilter, setVideoFilter] = useState<VideoPlatformKey>('veo');
+  const [animaticOpen, setAnimaticOpen] = useState(false);
 
   useEffect(() => {
     if (projectId) {
@@ -30,278 +42,325 @@ export const ExportPage: React.FC = () => {
   }, [projectId, loadProjectById, loadCharacters, setActiveProjectId, setActivePage]);
 
   if (!activeProject) {
-    return <LoadingSpinner label="Loading export dashboard..." />;
+    return <LoadingSpinner label="Loading export pack…" />;
   }
 
   const scenes = activeProject.scenes || [];
+  const linkedChars = characters.filter((c) => activeProject.characterIds.includes(c.id));
 
-  // Calculate completion indicators
-  const isIdeaDone = !!activeProject.idea;
-  const isStoryboardDone = scenes.length > 0 && scenes.every((s) => s.description.trim().length > 0);
-  const isImagePromptsDone = scenes.length > 0 && scenes.every((s) => !!s.imagePrompt);
-  const isScriptsDone = scenes.length > 0 && scenes.every((s) => !!s.script);
-  const isVideoPromptsDone = scenes.length > 0 && scenes.every((s) => !!s.videoPrompt);
-  const isImagesUploaded = scenes.length > 0 && scenes.every((s) => !!s.generatedImageUrl);
+  const jumpToScene = (idx: number, stepPath: string) => {
+    setActiveSceneIndex(idx);
+    navigate(`/project/${activeProject.id}/${stepPath}`);
+  };
+
+  const firstMissingIdx = (fn: (s: (typeof scenes)[number]) => boolean) => {
+    const i = scenes.findIndex((s) => !fn(s));
+    return i === -1 ? 0 : i;
+  };
 
   const checklist = [
-    { label: 'Concept Idea Generated', done: isIdeaDone },
-    { label: 'popcorn Storyboard Detailed', done: isStoryboardDone },
-    { label: 'Image Prompts Prepared', done: isImagePromptsDone },
-    { label: 'Narration Scripts Written', done: isScriptsDone },
-    { label: 'Video Prompts Prepared', done: isVideoPromptsDone },
-    { label: 'Scene Images Rendered/Uploaded', done: isImagesUploaded },
+    {
+      label: 'Story details filled',
+      done: scenes.length > 0 && scenes.every((s) => Boolean(s.setting?.trim() && s.action?.trim())),
+      count: `${scenes.filter((s) => s.setting?.trim() && s.action?.trim()).length}/${scenes.length}`,
+      action: () => jumpToScene(firstMissingIdx((s) => Boolean(s.setting?.trim() && s.action?.trim())), 'studio'),
+    },
+    {
+      label: 'Image prompts drafted',
+      done: scenes.length > 0 && scenes.every((s) => Boolean(s.imagePrompt?.assembledPrompt?.trim())),
+      count: `${scenes.filter((s) => s.imagePrompt?.assembledPrompt?.trim()).length}/${scenes.length}`,
+      action: () => jumpToScene(firstMissingIdx((s) => Boolean(s.imagePrompt?.assembledPrompt?.trim())), 'images'),
+    },
+    {
+      label: 'Scene frames pasted',
+      done: scenes.length > 0 && scenes.every((s) => Boolean(s.generatedImageUrl)),
+      count: `${scenes.filter((s) => s.generatedImageUrl).length}/${scenes.length}`,
+      action: () => jumpToScene(firstMissingIdx((s) => Boolean(s.generatedImageUrl)), 'images'),
+    },
+    {
+      label: 'Narration scripts written',
+      done: scenes.length > 0 && scenes.every((s) => Boolean(s.script?.narration?.trim())),
+      count: `${scenes.filter((s) => s.script?.narration?.trim()).length}/${scenes.length}`,
+      action: () => jumpToScene(firstMissingIdx((s) => Boolean(s.script?.narration?.trim())), 'scripts'),
+    },
+    {
+      label: 'Video motion prompts ready',
+      done: scenes.length > 0 && scenes.every((s) => Boolean(s.videoPrompt?.veoPrompt?.trim() || s.videoPrompt?.klingPrompt?.trim())),
+      count: `${scenes.filter((s) => s.videoPrompt?.veoPrompt?.trim() || s.videoPrompt?.klingPrompt?.trim()).length}/${scenes.length}`,
+      action: () => jumpToScene(firstMissingIdx((s) => Boolean(s.videoPrompt?.veoPrompt?.trim() || s.videoPrompt?.klingPrompt?.trim())), 'video'),
+    },
   ];
 
-  const handleExportMarkdown = () => {
-    const content = exportToMarkdown(activeProject, characters);
-    const filename = `${activeProject.name.toLowerCase().replace(/[^a-z0-9]/g, '_')}_storyboard.md`;
-    downloadFile(content, filename, 'text/markdown');
-    toast.success('Storyboard exported as Markdown!');
+  const getVideoText = (s: (typeof scenes)[number], key: VideoPlatformKey) => {
+    const vp = s.videoPrompt;
+    if (!vp) return '';
+    if (key === 'veo') return vp.veoPrompt;
+    if (key === 'kling') return vp.klingPrompt;
+    if (key === 'wanLtx') return vp.wanLtxPrompt || '';
+    if (key === 'runway') return vp.runwayPrompt;
+    return vp.generalPrompt || '';
   };
 
-  const handleExportJSON = () => {
-    const content = JSON.stringify(activeProject, null, 2);
-    const filename = `${activeProject.name.toLowerCase().replace(/[^a-z0-9]/g, '_')}_project.json`;
-    downloadFile(content, filename, 'application/json');
-    toast.success('Project data exported as JSON!');
+  const copyBulk = async (text: string, label: string) => {
+    if (!text.trim()) {
+      toast.error(`No ${label} available yet.`);
+      return;
+    }
+    await navigator.clipboard.writeText(text);
+    toast.success(`Copied all ${label}!`);
   };
 
-  const handleExportTTS = () => {
-    const content = exportToScriptText(activeProject);
-    const filename = `${activeProject.name.toLowerCase().replace(/[^a-z0-9]/g, '_')}_tts_script.txt`;
-    downloadFile(content, filename, 'text/plain');
-    toast.success('TTS voiceover script exported!');
-  };
-
-  const handleCopyAllImagePrompts = () => {
-    const text = scenes
-      .map((s) => `[Scene ${s.sceneNumber}]\n${s.imagePrompt?.assembledPrompt || ''}`)
-      .filter(Boolean)
-      .join('\n\n');
-    navigator.clipboard.writeText(text);
-    toast.success('Copied all image prompts!');
-  };
-
-  const handleCopyAllScripts = () => {
-    const text = scenes
-      .map((s) => s.script?.narration || '')
-      .filter(Boolean)
-      .join(' ');
-    navigator.clipboard.writeText(text);
-    toast.success('Copied all scene narrations merged!');
-  };
-
-  const handleCopyAllVideoPrompts = () => {
-    const text = scenes
-      .map((s) => {
-        const vp = s.videoPrompt;
-        if (!vp) return '';
-        const prompt = activePlatformFilter === 'veo' ? vp.veoPrompt : (activePlatformFilter === 'runway' ? vp.runwayPrompt : vp.klingPrompt);
-        return `[Scene ${s.sceneNumber}]\n${prompt}`;
-      })
-      .filter(Boolean)
-      .join('\n\n');
-    navigator.clipboard.writeText(text);
-    toast.success(`Copied all ${activePlatformFilter.toUpperCase()} video prompts!`);
-  };
+  const slug = activeProject.name.toLowerCase().replace(/[^a-z0-9]+/g, '_');
 
   return (
-    <div className="animate-fade-in flex flex-col gap-lg w-full" style={{ paddingBottom: 'var(--space-2xl)' }}>
-      {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border-subtle)', paddingBottom: 'var(--space-md)' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
         <div>
-          <h2 style={{ fontSize: 'var(--text-xl)' }}>📤 Export & Workflow Dashboard</h2>
-          <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>
-            Review production progress, copy scene prompts, compile narration files, and download final Markdown storyboards.
-          </span>
+          <h2 className="font-display" style={{ margin: '0 0 4px', fontSize: '1.4rem' }}>
+            Export & Production Checklist
+          </h2>
+          <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-secondary)' }}>
+            Click any incomplete item to jump straight to that scene and step.
+          </p>
         </div>
-        
-        <div style={{ display: 'flex', gap: 'var(--space-sm)' }}>
-          <Button variant="secondary" onClick={handleExportJSON} icon={<Download size={14} style={{ marginRight: '4px' }} />}>
-            JSON Data
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+          <Button variant="secondary" size="sm" icon={<Play size={13} />} onClick={() => setAnimaticOpen(true)}>
+            Animatic Preview
           </Button>
-          <Button variant="secondary" onClick={handleExportTTS} icon={<FileText size={14} style={{ marginRight: '4px' }} />}>
-            TTS Script
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={<Download size={13} />}
+            onClick={() => {
+              exportProjectToFile(activeProject, linkedChars);
+              toast.success('Exported .dsp project backup.');
+            }}
+          >
+            .dsp Backup
           </Button>
-          <Button variant="primary" onClick={handleExportMarkdown} icon={<Download size={14} style={{ marginRight: '4px' }} />}>
-            Markdown Storyboard
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={<FileText size={13} />}
+            onClick={() => {
+              downloadFile(exportToScriptText(activeProject), `${slug}_vo_script.txt`, 'text/plain');
+              toast.success('Exported VO script.');
+            }}
+          >
+            VO Script (.txt)
+          </Button>
+          <Button
+            variant="primary"
+            size="sm"
+            icon={<Download size={13} />}
+            onClick={() => {
+              downloadFile(exportToMarkdown(activeProject, characters), `${slug}_storyboard.md`, 'text/markdown');
+              toast.success('Exported Markdown storyboard.');
+            }}
+          >
+            Markdown Pack
           </Button>
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 2.5fr', gap: 'var(--space-xl)', alignItems: 'flex-start' }}>
-        {/* Left Side Checklist */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-md)' }}>
-          <h3>Workflow Checklist</h3>
-          <Card style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-sm)' }}>
-            {checklist.map((item, idx) => (
-              <div
-                key={idx}
+      <div className="studio-split-grid">
+        {/* Left: Clickable Checklist & Bulk Copy */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <div className="bf-panel" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <h3 className="font-display" style={{ margin: '0 0 4px', fontSize: '1rem' }}>
+              Readiness Checklist
+            </h3>
+            {checklist.map((item) => (
+              <button
+                key={item.label}
+                type="button"
+                onClick={item.action}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
-                  gap: 'var(--space-sm)',
-                  fontSize: 'var(--text-xs)',
+                  justifyContent: 'space-between',
+                  gap: '10px',
+                  width: '100%',
+                  padding: '9px 11px',
+                  borderRadius: '8px',
+                  border: '1px solid var(--border-subtle)',
+                  backgroundColor: 'var(--bg-primary)',
                   color: item.done ? 'var(--text-primary)' : 'var(--text-secondary)',
+                  cursor: 'pointer',
+                  textAlign: 'left',
+                  fontSize: '13px',
                 }}
               >
-                {item.done ? (
-                  <CheckCircle2 size={16} style={{ color: 'var(--accent-success)', flexShrink: 0 }} />
-                ) : (
-                  <Circle size={16} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
-                )}
-                <span style={{ textDecoration: item.done ? 'none' : 'none' }}>{item.label}</span>
-              </div>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                  {item.done ? (
+                    <CheckCircle2 size={15} style={{ color: 'var(--accent-success)' }} />
+                  ) : (
+                    <Circle size={15} style={{ color: 'var(--text-muted)' }} />
+                  )}
+                  {item.label}
+                </span>
+                <span className="font-mono" style={{ fontSize: '11.5px', color: item.done ? 'var(--accent-success)' : 'var(--accent-primary)' }}>
+                  {item.count}
+                </span>
+              </button>
             ))}
-          </Card>
+          </div>
 
-          <h3>Bulk Copy Actions</h3>
-          <Card style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-sm)' }}>
-            <Button size="sm" onClick={handleCopyAllImagePrompts} icon={<Copy size={12} style={{ marginRight: '4px' }} />}>
+          <div className="bf-panel" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <h3 className="font-display" style={{ margin: 0, fontSize: '1rem' }}>
+              Bulk Copy
+            </h3>
+            <Button
+              variant="secondary"
+              size="sm"
+              fullWidth
+              icon={<Copy size={13} />}
+              onClick={() =>
+                copyBulk(
+                  scenes
+                    .filter((s) => s.imagePrompt?.assembledPrompt)
+                    .map((s) => `[Scene ${s.sceneNumber}: ${s.title}]\n${s.imagePrompt!.assembledPrompt}`)
+                    .join('\n\n'),
+                  'image prompts'
+                )
+              }
+            >
               Copy All Image Prompts
             </Button>
-            <Button size="sm" onClick={handleCopyAllScripts} icon={<Copy size={12} style={{ marginRight: '4px' }} />}>
+            <Button
+              variant="secondary"
+              size="sm"
+              fullWidth
+              icon={<Copy size={13} />}
+              onClick={() =>
+                copyBulk(
+                  scenes.map((s) => s.script?.narration || '').filter(Boolean).join(' '),
+                  'voiceover lines'
+                )
+              }
+            >
               Copy All Voiceover Lines
             </Button>
 
-            <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: 'var(--space-sm)', display: 'flex', flexDirection: 'column', gap: 'var(--space-xs)' }}>
-              <div style={{ display: 'flex', gap: '4px', marginBottom: 'var(--space-xs)' }}>
-                {['veo', 'runway', 'kling'].map((plat) => (
+            <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '10px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
+                {(
+                  [
+                    { k: 'veo', l: 'Veo 3' },
+                    { k: 'kling', l: 'Kling' },
+                    { k: 'wanLtx', l: 'Wan/LTX' },
+                    { k: 'runway', l: 'Runway' },
+                    { k: 'general', l: 'Universal' },
+                  ] as const
+                ).map(({ k, l }) => (
                   <button
-                    key={plat}
-                    onClick={() => setActivePlatformFilter(plat as any)}
-                    style={{
-                      flex: 1,
-                      padding: '4px',
-                      fontSize: '9px',
-                      fontWeight: 700,
-                      textTransform: 'uppercase',
-                      borderRadius: 'var(--radius-sm)',
-                      backgroundColor: activePlatformFilter === plat ? 'var(--accent-primary)' : 'var(--bg-tertiary)',
-                      color: activePlatformFilter === plat ? '#ffffff' : 'var(--text-secondary)',
-                      cursor: 'pointer',
-                    }}
+                    key={k}
+                    type="button"
+                    onClick={() => setVideoFilter(k)}
+                    className={`bf-pill ${videoFilter === k ? 'bf-pill-amber' : ''}`}
+                    style={{ cursor: 'pointer' }}
                   >
-                    {plat}
+                    {l}
                   </button>
                 ))}
               </div>
-              <Button size="sm" onClick={handleCopyAllVideoPrompts} icon={<Copy size={12} style={{ marginRight: '4px' }} />}>
-                Copy All {activePlatformFilter.toUpperCase()} Video Prompts
+              <Button
+                variant="primary"
+                size="sm"
+                fullWidth
+                icon={<Copy size={13} />}
+                onClick={() =>
+                  copyBulk(
+                    scenes
+                      .map((s) => {
+                        const t = getVideoText(s, videoFilter);
+                        return t ? `[Scene ${s.sceneNumber}: ${s.title}]\n${t}` : '';
+                      })
+                      .filter(Boolean)
+                      .join('\n\n'),
+                    `${videoFilter} video prompts`
+                  )
+                }
+              >
+                Copy All {videoFilter === 'wanLtx' ? 'Wan/LTX' : videoFilter.toUpperCase()} Prompts
               </Button>
             </div>
-          </Card>
+          </div>
         </div>
 
-        {/* Right Side: Per-Scene Export Cards */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-md)' }}>
-          <h3>Storyboard Scene Bundle</h3>
-          {scenes.map((s) => (
-            <Card
-              key={s.id}
-              hoverable={false}
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 'var(--space-sm)',
-                padding: 'var(--space-lg)',
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border-subtle)', paddingBottom: 'var(--space-sm)' }}>
-                <h4 style={{ fontSize: 'var(--text-sm)', fontWeight: 600 }}>
-                  Scene {s.sceneNumber}: {s.title} ({s.storyBeat.toUpperCase()})
-                </h4>
-                <Badge variant={s.generatedImageUrl ? 'success' : 'secondary'}>
-                  {s.generatedImageUrl ? 'image loaded' : 'no image'}
-                </Badge>
-              </div>
-
-              {/* Sub grid dividing Prompts */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-sm)' }}>
-                {/* Image prompt row */}
-                <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2px' }}>
-                    <span style={{ fontSize: '10px', fontWeight: 600, color: 'var(--accent-primary)', textTransform: 'uppercase' }}>Image Prompt:</span>
-                    <CopyButton text={s.imagePrompt?.assembledPrompt || ''} label={`Scene ${s.sceneNumber} Image Prompt`} size="sm" />
-                  </div>
-                  <div
-                    style={{
-                      padding: '8px 12px',
-                      backgroundColor: 'var(--bg-primary)',
-                      border: '1px solid var(--border-subtle)',
-                      borderRadius: 'var(--radius-sm)',
-                      fontSize: 'var(--text-xs)',
-                      fontFamily: 'var(--font-mono)',
-                    }}
-                  >
-                    {s.imagePrompt?.assembledPrompt || 'No image prompt drafted yet.'}
-                  </div>
-                </div>
-
-                {/* Script row */}
-                <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2px' }}>
-                    <span style={{ fontSize: '10px', fontWeight: 600, color: 'var(--accent-success)', textTransform: 'uppercase' }}>
-                      Script Narration ({s.script?.estimatedDuration.toFixed(1) || 0}s):
-                    </span>
-                    <CopyButton text={s.script?.narration || ''} label={`Scene ${s.sceneNumber} Narration`} size="sm" />
-                  </div>
-                  <div
-                    style={{
-                      padding: '8px 12px',
-                      backgroundColor: 'var(--bg-primary)',
-                      border: '1px solid var(--border-subtle)',
-                      borderRadius: 'var(--radius-sm)',
-                      fontSize: 'var(--text-xs)',
-                      fontFamily: 'var(--font-mono)',
-                    }}
-                  >
-                    {s.script ? `"${s.script.narration}" (SFX: ${s.script.soundEffects.join(', ') || 'none'})` : 'No dialogue script written yet.'}
-                  </div>
-                </div>
-
-                {/* Video prompt row */}
-                <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2px' }}>
-                    <span style={{ fontSize: '10px', fontWeight: 600, color: 'var(--accent-secondary)', textTransform: 'uppercase' }}>
-                      Video prompt (Veo/Runway/Kling):
-                    </span>
-                    <div style={{ display: 'flex', gap: '4px' }}>
-                      <CopyButton text={s.videoPrompt?.veoPrompt || ''} label={`Scene ${s.sceneNumber} Veo Prompt`} size="sm" />
-                      <CopyButton text={s.videoPrompt?.runwayPrompt || ''} label={`Scene ${s.sceneNumber} Runway Prompt`} size="sm" />
-                      <CopyButton text={s.videoPrompt?.klingPrompt || ''} label={`Scene ${s.sceneNumber} Kling Prompt`} size="sm" />
+        {/* Right: Scene Bundle Preview */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          {scenes.map((s, idx) => (
+            <div key={s.id} className="bf-panel" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  {s.generatedImageUrl ? (
+                    <img src={s.generatedImageUrl} alt={s.title} style={{ width: '40px', height: '48px', borderRadius: '6px', objectFit: 'cover', border: '1px solid var(--border-default)' }} />
+                  ) : (
+                    <div style={{ width: '40px', height: '48px', borderRadius: '6px', background: 'var(--bg-primary)', border: '1px dashed var(--border-default)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)' }}>
+                      <Film size={14} />
+                    </div>
+                  )}
+                  <div>
+                    <div style={{ fontSize: '13.5px', fontWeight: 600 }}>
+                      Scene {s.sceneNumber}: {s.title}
+                    </div>
+                    <div style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>
+                      {String(s.storyBeat).replace(/_/g, ' ')} · {s.duration}s
                     </div>
                   </div>
-                  <div
-                    style={{
-                      padding: '8px 12px',
-                      backgroundColor: 'var(--bg-primary)',
-                      border: '1px solid var(--border-subtle)',
-                      borderRadius: 'var(--radius-sm)',
-                      fontSize: 'var(--text-xs)',
-                      fontFamily: 'var(--font-mono)',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '4px',
-                    }}
-                  >
-                    {s.videoPrompt ? (
-                      <>
-                        <div><strong>Veo:</strong> {s.videoPrompt.veoPrompt}</div>
-                        <div style={{ borderTop: '1px dashed var(--border-subtle)', paddingTop: '4px' }}><strong>Runway:</strong> {s.videoPrompt.runwayPrompt}</div>
-                        <div style={{ borderTop: '1px dashed var(--border-subtle)', paddingTop: '4px' }}><strong>Kling:</strong> {s.videoPrompt.klingPrompt}</div>
-                      </>
-                    ) : (
-                      'No video generation prompts prepared yet.'
-                    )}
+                </div>
+                <Button variant="ghost" size="sm" onClick={() => jumpToScene(idx, 'studio')} style={{ border: '1px solid var(--border-default)' }}>
+                  Open in Studio
+                </Button>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '12px' }}>
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '3px' }}>
+                    <span style={{ color: 'var(--accent-primary)', fontWeight: 600 }}>Image Prompt</span>
+                    <CopyButton text={s.imagePrompt?.assembledPrompt || ''} label={`Scene ${s.sceneNumber} Image`} size="sm" />
+                  </div>
+                  <div className="font-mono" style={{ padding: '8px 10px', borderRadius: '6px', background: 'var(--bg-primary)', color: s.imagePrompt?.assembledPrompt ? 'var(--text-primary)' : 'var(--text-muted)' }}>
+                    {s.imagePrompt?.assembledPrompt || 'Not generated yet.'}
+                  </div>
+                </div>
+
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '3px' }}>
+                    <span style={{ color: 'var(--accent-success)', fontWeight: 600 }}>Voiceover Script</span>
+                    <CopyButton text={s.script?.narration || ''} label={`Scene ${s.sceneNumber} Script`} size="sm" />
+                  </div>
+                  <div style={{ padding: '8px 10px', borderRadius: '6px', background: 'var(--bg-primary)', color: s.script?.narration ? 'var(--text-primary)' : 'var(--text-muted)' }}>
+                    {s.script?.narration || 'Not written yet.'}
+                  </div>
+                </div>
+
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '3px' }}>
+                    <span style={{ color: 'var(--accent-secondary)', fontWeight: 600 }}>
+                      Video Prompt ({videoFilter === 'wanLtx' ? 'Wan/LTX' : videoFilter.toUpperCase()})
+                    </span>
+                    <CopyButton text={getVideoText(s, videoFilter)} label={`Scene ${s.sceneNumber} Video`} size="sm" />
+                  </div>
+                  <div className="font-mono" style={{ padding: '8px 10px', borderRadius: '6px', background: 'var(--bg-primary)', color: getVideoText(s, videoFilter) ? 'var(--text-primary)' : 'var(--text-muted)' }}>
+                    {getVideoText(s, videoFilter) || 'Not generated yet.'}
                   </div>
                 </div>
               </div>
-            </Card>
+            </div>
           ))}
         </div>
       </div>
+
+      <AnimaticModal
+        isOpen={animaticOpen}
+        onClose={() => setAnimaticOpen(false)}
+        project={activeProject}
+      />
     </div>
   );
 };
+
 export default ExportPage;

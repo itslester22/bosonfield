@@ -1,216 +1,162 @@
 import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { FolderOpen, Library, Search } from 'lucide-react';
 import { useProjectStore } from '../store/useProjectStore';
 import { useUIStore } from '../store/useUIStore';
-import { Card } from '../components/common/Card';
-import { Button } from '../components/common/Button';
-import { Input } from '../components/common/Input';
-import { Select } from '../components/common/Select';
-import { Badge } from '../components/common/Badge';
 import { CopyButton } from '../components/common/CopyButton';
 import { LoadingSpinner } from '../components/common/LoadingSpinner';
-import { Library, Search, Copy, FolderOpen } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
-import { toast } from 'sonner';
 
-interface LibraryPromptItem {
+interface LibraryItem {
   id: string;
   text: string;
-  type: 'Image Prompt' | 'Video Prompt (Veo)' | 'Script Narration';
-  projectName: string;
+  type: 'Image Prompt' | 'Veo 3' | 'Kling 2.x' | 'Wan/LTX' | 'Runway Gen-3' | 'Universal Video' | 'Script Narration';
   projectId: string;
+  projectName: string;
+  sceneIndex: number;
   sceneNumber: number;
+  route: 'images' | 'video' | 'scripts';
 }
 
 export const PromptLibraryPage: React.FC = () => {
-  const { projects, loadProjects, isLoading } = useProjectStore();
-  const { setActiveProjectId, setActivePage } = useUIStore();
   const navigate = useNavigate();
+  const { projects, loadProjects, isLoading } = useProjectStore();
+  const { setActiveProjectId, setActiveSceneIndex, setActivePage } = useUIStore();
 
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedType, setSelectedType] = useState('all');
-  const [selectedProjectId, setSelectedProjectId] = useState('all');
+  const [query, setQuery] = useState('');
+  const [typeFilter, setTypeFilter] = useState('all');
+  const [projectFilter, setProjectFilter] = useState('all');
 
   useEffect(() => {
     loadProjects();
     setActivePage('library');
   }, [loadProjects, setActivePage]);
 
-  // Extract all prompts from projects
-  const allPrompts: LibraryPromptItem[] = [];
-  projects.forEach((proj) => {
-    proj.scenes.forEach((s) => {
-      if (s.imagePrompt && s.imagePrompt.assembledPrompt) {
-        allPrompts.push({
-          id: s.imagePrompt.id,
+  const items: LibraryItem[] = [];
+  projects.forEach((p) => {
+    p.scenes.forEach((s, idx) => {
+      if (s.imagePrompt?.assembledPrompt) {
+        items.push({
+          id: `${s.id}_img`,
           text: s.imagePrompt.assembledPrompt,
           type: 'Image Prompt',
-          projectName: proj.name,
-          projectId: proj.id,
+          projectId: p.id,
+          projectName: p.name,
+          sceneIndex: idx,
           sceneNumber: s.sceneNumber,
+          route: 'images',
         });
       }
-      if (s.videoPrompt && s.videoPrompt.veoPrompt) {
-        allPrompts.push({
-          id: s.videoPrompt.id,
-          text: s.videoPrompt.veoPrompt,
-          type: 'Video Prompt (Veo)',
-          projectName: proj.name,
-          projectId: proj.id,
-          sceneNumber: s.sceneNumber,
-        });
+      if (s.videoPrompt?.veoPrompt) {
+        items.push({ id: `${s.id}_veo`, text: s.videoPrompt.veoPrompt, type: 'Veo 3', projectId: p.id, projectName: p.name, sceneIndex: idx, sceneNumber: s.sceneNumber, route: 'video' });
       }
-      if (s.script && s.script.narration) {
-        allPrompts.push({
-          id: s.script.id,
-          text: s.script.narration,
-          type: 'Script Narration',
-          projectName: proj.name,
-          projectId: proj.id,
-          sceneNumber: s.sceneNumber,
-        });
+      if (s.videoPrompt?.klingPrompt) {
+        items.push({ id: `${s.id}_kling`, text: s.videoPrompt.klingPrompt, type: 'Kling 2.x', projectId: p.id, projectName: p.name, sceneIndex: idx, sceneNumber: s.sceneNumber, route: 'video' });
+      }
+      if (s.videoPrompt?.wanLtxPrompt) {
+        items.push({ id: `${s.id}_wan`, text: s.videoPrompt.wanLtxPrompt, type: 'Wan/LTX', projectId: p.id, projectName: p.name, sceneIndex: idx, sceneNumber: s.sceneNumber, route: 'video' });
+      }
+      if (s.videoPrompt?.runwayPrompt) {
+        items.push({ id: `${s.id}_runway`, text: s.videoPrompt.runwayPrompt, type: 'Runway Gen-3', projectId: p.id, projectName: p.name, sceneIndex: idx, sceneNumber: s.sceneNumber, route: 'video' });
+      }
+      if (s.videoPrompt?.generalPrompt) {
+        items.push({ id: `${s.id}_gen`, text: s.videoPrompt.generalPrompt, type: 'Universal Video', projectId: p.id, projectName: p.name, sceneIndex: idx, sceneNumber: s.sceneNumber, route: 'video' });
+      }
+      if (s.script?.narration) {
+        items.push({ id: `${s.id}_scr`, text: s.script.narration, type: 'Script Narration', projectId: p.id, projectName: p.name, sceneIndex: idx, sceneNumber: s.sceneNumber, route: 'scripts' });
       }
     });
   });
 
-  const filtered = allPrompts.filter((item) => {
-    const matchesSearch = item.text.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.projectName.toLowerCase().includes(searchQuery.toLowerCase());
-      
-    const matchesType = selectedType === 'all' || item.type === selectedType;
-    const matchesProj = selectedProjectId === 'all' || item.projectId === selectedProjectId;
-    
-    return matchesSearch && matchesType && matchesProj;
+  const filtered = items.filter((it) => {
+    const q = query.toLowerCase();
+    return (
+      (!q || it.text.toLowerCase().includes(q) || it.projectName.toLowerCase().includes(q)) &&
+      (typeFilter === 'all' || it.type === typeFilter) &&
+      (projectFilter === 'all' || it.projectId === projectFilter)
+    );
   });
 
-  const handleOpenWorkspace = (pid: string) => {
-    setActiveProjectId(pid);
-    setActivePage('storyboard');
-    navigate(`/project/${pid}/storyboard`);
+  const jump = (it: LibraryItem) => {
+    setActiveProjectId(it.projectId);
+    setActiveSceneIndex(it.sceneIndex);
+    navigate(`/project/${it.projectId}/${it.route}`);
   };
 
   return (
-    <div className="animate-fade-in flex flex-col gap-lg w-full" style={{ paddingBottom: 'var(--space-2xl)' }}>
-      {/* Header */}
-      <div style={{ borderBottom: '1px solid var(--border-subtle)', paddingBottom: 'var(--space-md)' }}>
-        <h2 style={{ fontSize: 'var(--text-xl)' }}>📚 Prompt Library & Archives</h2>
-        <p style={{ color: 'var(--text-secondary)', fontSize: 'var(--text-sm)', marginTop: 'var(--space-xs)' }}>
-          Browse, search, and reuse generated prompts and scripts across all projects.
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      <div>
+        <h2 className="font-display" style={{ margin: '0 0 4px', fontSize: '1.4rem' }}>
+          Prompt Library
+        </h2>
+        <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-secondary)' }}>
+          Search and copy every prompt and voiceover line across all projects, or jump straight to its scene.
         </p>
       </div>
 
-      {/* Filter Row */}
-      <Card style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: 'var(--space-md)', alignItems: 'center' }}>
-        <Input
-          placeholder="Search prompt contents..."
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          icon={<Search size={16} />}
-          style={{ marginBottom: 0 }}
-        />
-        
-        <Select
-          value={selectedType}
-          onChange={(e) => setSelectedType(e.target.value)}
-          options={[
-            { value: 'all', label: 'All Prompt Types' },
-            { value: 'Image Prompt', label: 'Image Prompts Only' },
-            { value: 'Video Prompt (Veo)', label: 'Video Prompts Only' },
-            { value: 'Script Narration', label: 'Scripts Only' },
-          ]}
-          style={{ marginBottom: 0 }}
-        />
+      <div className="bf-panel studio-form-row-3">
+        <div style={{ position: 'relative' }}>
+          <Search size={15} style={{ position: 'absolute', left: '11px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+          <input className="bf-input" placeholder="Search prompt text…" value={query} onChange={(e) => setQuery(e.target.value)} style={{ paddingLeft: '34px' }} />
+        </div>
+        <select className="bf-select" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
+          <option value="all">All Types ({items.length})</option>
+          <option value="Image Prompt">Image Prompt</option>
+          <option value="Veo 3">Veo 3</option>
+          <option value="Kling 2.x">Kling 2.x</option>
+          <option value="Wan/LTX">Wan/LTX</option>
+          <option value="Runway Gen-3">Runway Gen-3</option>
+          <option value="Universal Video">Universal Video</option>
+          <option value="Script Narration">Script Narration</option>
+        </select>
+        <select className="bf-select" value={projectFilter} onChange={(e) => setProjectFilter(e.target.value)}>
+          <option value="all">All Projects</option>
+          {projects.map((p) => (
+            <option key={p.id} value={p.id}>{p.name}</option>
+          ))}
+        </select>
+      </div>
 
-        <Select
-          value={selectedProjectId}
-          onChange={(e) => setSelectedProjectId(e.target.value)}
-          options={[
-            { value: 'all', label: 'All Projects' },
-            ...projects.map((p) => ({ value: p.id, label: p.name })),
-          ]}
-          style={{ marginBottom: 0 }}
-        />
-      </Card>
-
-      {/* Prompts list */}
       {isLoading ? (
-        <LoadingSpinner label="Querying prompt database..." />
+        <LoadingSpinner label="Loading prompt library…" />
       ) : filtered.length === 0 ? (
-        <div
-          style={{
-            padding: '64px',
-            textAlign: 'center',
-            border: '1px dashed var(--border-default)',
-            borderRadius: 'var(--radius-md)',
-            color: 'var(--text-muted)',
-          }}
-        >
-          <Library size={36} style={{ margin: '0 auto var(--space-sm) auto', opacity: 0.3 }} />
-          <h4>No prompts found</h4>
-          <p style={{ fontSize: 'var(--text-xs)' }}>Search query or filter parameters returned empty.</p>
+        <div className="bf-panel" style={{ textAlign: 'center', padding: '48px 20px', borderStyle: 'dashed', color: 'var(--text-muted)' }}>
+          <Library size={28} style={{ opacity: 0.45, marginBottom: '8px' }} />
+          <div style={{ fontWeight: 600, color: 'var(--text-secondary)' }}>No prompts match</div>
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-sm)' }}>
-          {filtered.map((item) => (
-            <Card
-              key={item.id}
-              hoverable={false}
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 'var(--space-xs)',
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '4px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <Badge variant={item.type === 'Image Prompt' ? 'primary' : (item.type === 'Script Narration' ? 'success' : 'info')}>
-                    {item.type}
-                  </Badge>
-                  <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                    Project: <strong>{item.projectName}</strong> (Scene {item.sceneNumber})
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          {filtered.map((it) => (
+            <div key={it.id} className="bf-panel" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <span className={`bf-pill ${it.type === 'Image Prompt' ? 'bf-pill-amber' : it.type === 'Script Narration' ? 'bf-pill-green' : ''}`}>
+                    {it.type}
+                  </span>
+                  <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                    <strong style={{ color: 'var(--text-secondary)' }}>{it.projectName}</strong> · Scene {it.sceneNumber}
                   </span>
                 </div>
-                
                 <div style={{ display: 'flex', gap: '6px' }}>
                   <button
-                    onClick={() => handleOpenWorkspace(item.projectId)}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '4px',
-                      padding: '4px 8px',
-                      borderRadius: 'var(--radius-sm)',
-                      fontSize: '10px',
-                      backgroundColor: 'var(--bg-tertiary)',
-                      color: 'var(--text-secondary)',
-                      cursor: 'pointer',
-                    }}
-                    onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--bg-hover)'}
-                    onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'var(--bg-tertiary)'}
+                    type="button"
+                    className="bf-btn bf-btn-ghost bf-btn-sm"
+                    style={{ border: '1px solid var(--border-default)' }}
+                    onClick={() => jump(it)}
                   >
-                    <FolderOpen size={10} />
-                    Open Workspace
+                    <FolderOpen size={12} /> Jump to Scene
                   </button>
-                  <CopyButton text={item.text} label={item.type} size="sm" />
+                  <CopyButton text={it.text} label={it.type} size="sm" />
                 </div>
               </div>
-
-              <div
-                style={{
-                  fontSize: 'var(--text-sm)',
-                  lineHeight: 1.5,
-                  color: 'var(--text-primary)',
-                  fontFamily: 'var(--font-mono)',
-                  paddingTop: 'var(--space-xs)',
-                  whiteSpace: 'pre-wrap',
-                }}
-              >
-                {item.text}
+              <div className="font-mono" style={{ fontSize: '12.2px', lineHeight: 1.55, whiteSpace: 'pre-wrap', color: 'var(--text-primary)' }}>
+                {it.text}
               </div>
-            </Card>
+            </div>
           ))}
         </div>
       )}
     </div>
   );
 };
+
 export default PromptLibraryPage;
