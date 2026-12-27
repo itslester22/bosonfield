@@ -13,14 +13,27 @@ export default defineConfig({
       name: 'cors-proxy-middleware',
       configureServer(server) {
         server.middlewares.use('/api/proxy', ((req: Connect.IncomingMessage, res, _next) => {
+          if (req.method === 'OPTIONS') {
+            res.writeHead(204, {
+              'Access-Control-Allow-Origin': '*',
+              'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+              'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+            })
+            res.end()
+            return
+          }
+
           let body = ''
+          req.on('error', (err) => {
+            console.error('[CORS Proxy] Request error:', err.message)
+          })
           req.on('data', (chunk: Buffer) => { body += chunk.toString() })
           req.on('end', () => {
             // Path format: /api/proxy/<protocol>/<host><rest>
             // e.g. /api/proxy/http/localhost:20128/v1/chat/completions
             // req.url is relative to the mount point, so it's /<protocol>/<host><rest>
             const rawPath = req.url || '/'
-            const match = rawPath.match(/^\/(https?)\/([\w\.\-:]+)(\/.*)?$/)
+            const match = rawPath.match(/^\/(https?)\/([\w.\-:]+)(\/.*)?$/)
 
             if (!match) {
               console.error('[CORS Proxy] Cannot parse target from:', rawPath)
@@ -44,11 +57,18 @@ export default defineConfig({
                 forwardHeaders[key] = value as string | string[]
               }
             }
-            // Ensure correct content-length
             const bodyBuf = Buffer.from(body)
             forwardHeaders['content-length'] = bodyBuf.length.toString()
 
-            const parsed = new URL(targetUrl)
+            let parsed: URL
+            try {
+              parsed = new URL(targetUrl)
+            } catch (err: any) {
+              res.writeHead(400, { 'Content-Type': 'application/json' })
+              res.end(JSON.stringify({ error: 'Invalid target URL: ' + err.message }))
+              return
+            }
+
             const isHttps = protocol === 'https'
             const options = {
               hostname: parsed.hostname,
@@ -71,8 +91,16 @@ export default defineConfig({
               if (proxyRes.headers['transfer-encoding']) {
                 responseHeaders['Transfer-Encoding'] = proxyRes.headers['transfer-encoding']
               }
+              proxyRes.on('error', (err) => {
+                console.error('[CORS Proxy] Upstream response error:', err.message)
+                if (!res.writableEnded) res.end()
+              })
               res.writeHead(proxyRes.statusCode || 200, responseHeaders)
               proxyRes.pipe(res)
+            })
+
+            res.on('close', () => {
+              if (!res.writableEnded) proxyReq.destroy()
             })
 
             proxyReq.on('error', (err) => {
@@ -80,6 +108,8 @@ export default defineConfig({
               if (!res.headersSent) {
                 res.writeHead(502, { 'Content-Type': 'application/json' })
                 res.end(JSON.stringify({ error: 'Proxy connection failed: ' + err.message }))
+              } else if (!res.writableEnded) {
+                res.end()
               }
             })
 
