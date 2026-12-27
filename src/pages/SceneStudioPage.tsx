@@ -7,6 +7,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Copy,
   Download,
   Film,
   KeyRound,
@@ -42,6 +43,7 @@ import {
   formatLighting,
   resolveSceneCharacters,
 } from '../utils/promptAssembler';
+import { copyImageDataUrlToClipboard } from '../utils/imageCompression';
 import { Button } from '../components/common/Button';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { CopyButton } from '../components/common/CopyButton';
@@ -235,6 +237,25 @@ export const SceneStudioPage: React.FC<SceneStudioPageProps> = ({
 
   const effectiveSceneChars = resolveSceneCharacters(scene, projectChars);
   const effectiveSceneCharIds = effectiveSceneChars.map((c) => c.id);
+
+  const sceneCastRefImages = effectiveSceneChars.flatMap((c) => {
+    const imgs = (c.referenceImages || []).filter(Boolean);
+    return imgs.map((src, idx) => ({
+      id: `${c.id}_ref_${idx}`,
+      alias: c.alias,
+      label: imgs.length > 1 ? `@${c.alias} #${idx + 1}` : `@${c.alias}`,
+      src,
+    }));
+  });
+
+  const handleCopyRefImage = async (src: string, label: string) => {
+    try {
+      await copyImageDataUrlToClipboard(src);
+      toast.success(`Copied ${label} reference image — paste with Ctrl+V in Gemini / ChatGPT.`);
+    } catch (err: any) {
+      toast.error(err?.message || 'Could not copy image to clipboard.');
+    }
+  };
 
   const toggleProjectCharacter = async (charId: string) => {
     const curr = activeProject.characterIds || [];
@@ -1506,11 +1527,43 @@ export const SceneStudioPage: React.FC<SceneStudioPageProps> = ({
                 </Button>
               </div>
 
-              <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '10px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '10px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                 <span className="bf-label" style={{ margin: 0 }}>
                   1. Copy prompt & open your free image generator:
                 </span>
                 <ExternalLaunchBar promptText={imagePromptValue} mode="image" />
+                {sceneCastRefImages.length > 0 ? (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px' }}>
+                    {sceneCastRefImages.map((item) => (
+                      <Button
+                        key={item.id}
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => handleCopyRefImage(item.src, item.label)}
+                        title={`Copy ${item.label} reference image (PNG) to clipboard`}
+                      >
+                        <img
+                          src={item.src}
+                          alt={item.label}
+                          style={{
+                            width: '16px',
+                            height: '16px',
+                            borderRadius: '4px',
+                            objectFit: 'cover',
+                            display: 'block',
+                            flexShrink: 0,
+                          }}
+                        />
+                        <span>Copy {item.label} Ref</span>
+                        <Copy size={12} />
+                      </Button>
+                    ))}
+                  </div>
+                ) : (
+                  <span style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>
+                    Tip: assign a cast character with a reference photo above to 1-click copy their image here.
+                  </span>
+                )}
               </div>
             </div>
           </div>
@@ -1652,31 +1705,46 @@ export const SceneStudioPage: React.FC<SceneStudioPageProps> = ({
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
               {scene.generatedImageUrl ? (
-                <button
-                  type="button"
-                  onClick={() => setVideoFramePreviewOpen(true)}
-                  title="Click to preview full frame"
-                  style={{
-                    padding: 0,
-                    border: '1px solid var(--border-default)',
-                    borderRadius: '8px',
-                    overflow: 'hidden',
-                    background: 'none',
-                    cursor: 'zoom-in',
-                    flexShrink: 0,
-                  }}
-                >
-                  <img
-                    src={scene.generatedImageUrl}
-                    alt={`Start frame scene ${scene.sceneNumber}`}
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+                  <button
+                    type="button"
+                    onClick={() => setVideoFramePreviewOpen(true)}
+                    title="Click to preview full frame"
                     style={{
-                      width: isVertical ? '100px' : '160px',
-                      aspectRatio: ratioCss,
-                      objectFit: 'cover',
-                      display: 'block',
+                      padding: 0,
+                      border: '1px solid var(--border-default)',
+                      borderRadius: '8px',
+                      overflow: 'hidden',
+                      background: 'none',
+                      cursor: 'zoom-in',
                     }}
-                  />
-                </button>
+                  >
+                    <img
+                      src={scene.generatedImageUrl}
+                      alt={`Start frame scene ${scene.sceneNumber}`}
+                      style={{
+                        width: isVertical ? '100px' : '160px',
+                        aspectRatio: ratioCss,
+                        objectFit: 'cover',
+                        display: 'block',
+                      }}
+                    />
+                  </button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    icon={<Copy size={11} />}
+                    onClick={() =>
+                      handleCopyRefImage(
+                        scene.generatedImageUrl!,
+                        `Scene ${scene.sceneNumber} frame`
+                      )
+                    }
+                    style={{ padding: '4px 8px', fontSize: '11px', width: '100%' }}
+                  >
+                    Copy Frame
+                  </Button>
+                </div>
               ) : (
                 <button
                   type="button"

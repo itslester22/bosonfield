@@ -94,3 +94,37 @@ export function estimateDataUrlSizeKB(dataUrl: string | null | undefined): numbe
   const base64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
   return Math.round((base64.length * 3) / 4 / 1024);
 }
+
+/**
+ * Converts a data URL (JPEG/WebP/PNG/SVG) to an image/png Blob and copies it
+ * to the system clipboard so users can Ctrl+V straight into Gemini/ChatGPT/Flow.
+ */
+export async function copyImageDataUrlToClipboard(dataUrl: string): Promise<void> {
+  if (
+    typeof navigator === 'undefined' ||
+    !navigator.clipboard?.write ||
+    typeof ClipboardItem === 'undefined'
+  ) {
+    throw new Error('Image clipboard copy is not supported in this browser.');
+  }
+
+  const img = await loadImage(dataUrl);
+  const width = img.naturalWidth || img.width || 1024;
+  const height = img.naturalHeight || img.height || 1024;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Could not initialize canvas for image copy.');
+  ctx.drawImage(img, 0, 0, width, height);
+
+  const pngBlob = await new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (blob) resolve(blob);
+      else reject(new Error('Failed to encode PNG image for clipboard.'));
+    }, 'image/png');
+  });
+
+  await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })]);
+}
