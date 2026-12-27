@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ChevronDown,
+  Copy,
   Download,
+  ExternalLink,
   FileText,
   Pause,
   Play,
@@ -204,10 +206,14 @@ export const Step3ScriptVoice: React.FC<Step3ScriptVoiceProps> = ({
   const isPlayingFullRef = useRef(false);
   const activeAudioRef = useRef<HTMLAudioElement | null>(null);
 
-  // Advanced local Kokoro TTS (preserved!)
-  const [useLocalKokoro, setUseLocalKokoro] = useState(
-    () => typeof localStorage !== 'undefined' && localStorage.getItem('use_local_kokoro') === 'true'
-  );
+  // Voiceover Studio tab ('web' default — simple/free first!)
+  const [voiceTab, setVoiceTab] = useState<'web' | 'browser' | 'kokoro'>('web');
+  const [webCopyScope, setWebCopyScope] = useState<'scene' | 'all'>('scene');
+
+  // Local Kokoro TTS status & config
+  type KokoroStatus = 'unknown' | 'checking' | 'running' | 'stopped' | 'starting' | 'not_installed';
+  const [kokoroStatus, setKokoroStatus] = useState<KokoroStatus>('unknown');
+  const [kokoroMessage, setKokoroMessage] = useState<string | null>(null);
   const [kokoroUrl, setKokoroUrl] = useState(
     () =>
       (typeof localStorage !== 'undefined' && localStorage.getItem('kokoro_url')) ||
@@ -223,14 +229,84 @@ export const Step3ScriptVoice: React.FC<Step3ScriptVoiceProps> = ({
 
   useEffect(() => {
     try {
-      localStorage.setItem('use_local_kokoro', String(useLocalKokoro));
       localStorage.setItem('kokoro_url', kokoroUrl);
       localStorage.setItem('kokoro_voice', kokoroVoice);
       localStorage.setItem('kokoro_format', kokoroFormat);
     } catch {
       // ignore storage quota
     }
-  }, [useLocalKokoro, kokoroUrl, kokoroVoice, kokoroFormat]);
+  }, [kokoroUrl, kokoroVoice, kokoroFormat]);
+
+  const checkKokoroStatus = async (silent = false) => {
+    setKokoroStatus('checking');
+    setKokoroMessage(null);
+    try {
+      const res = await fetch('/api/tts/kokoro/status');
+      if (res.ok) {
+        const data = await res.json();
+        if (data.status === 'running') {
+          setKokoroStatus('running');
+          if (data.url) setKokoroUrl(data.url);
+          if (!silent) toast.success(`Kokoro is running (${data.engine}).`);
+          return data.status as KokoroStatus;
+        }
+        if (data.status === 'stopped') {
+          setKokoroStatus('stopped');
+          setKokoroMessage('Kokoro appears installed via Pinokio. Click Start Kokoro to launch it.');
+          return 'stopped' as KokoroStatus;
+        }
+        setKokoroStatus('not_installed');
+        setKokoroMessage('Kokoro TTS isn’t installed yet. Install it first, then click Re-check.');
+        return 'not_installed' as KokoroStatus;
+      }
+      throw new Error('Launcher unavailable');
+    } catch {
+      // Fallback when running as a deployed static build without Vite dev server
+      try {
+        const probe = await fetch(kokoroUrl.replace('/v1/audio/speech', '/v1/models'));
+        if (probe.ok) {
+          setKokoroStatus('running');
+          return 'running' as KokoroStatus;
+        }
+      } catch {
+        // ignore offline probe error
+      }
+      setKokoroStatus('not_installed');
+      setKokoroMessage('No running Kokoro endpoint detected. Install & start Kokoro locally first, then click Re-check.');
+      return 'not_installed' as KokoroStatus;
+    }
+  };
+
+  const handleStartKokoro = async () => {
+    setKokoroStatus('checking');
+    setKokoroMessage(null);
+    try {
+      const res = await fetch('/api/tts/kokoro/start', { method: 'POST' });
+      if (!res.ok) throw new Error('Launcher endpoint unavailable');
+      const data = await res.json();
+      if (data.status === 'running') {
+        setKokoroStatus('running');
+        if (data.url) setKokoroUrl(data.url);
+        toast.success(`Kokoro is running (${data.engine}).`);
+      } else if (data.status === 'starting') {
+        setKokoroStatus('starting');
+        setKokoroMessage(data.message || 'Launching Pinokio — open Kokoro inside Pinokio, then click Re-check.');
+        toast.info('Launching Pinokio…');
+      } else {
+        setKokoroStatus('not_installed');
+        setKokoroMessage(data.message || 'Kokoro TTS is not installed on this machine yet.');
+      }
+    } catch {
+      await checkKokoroStatus(false);
+    }
+  };
+
+  useEffect(() => {
+    if (voiceTab === 'kokoro' && kokoroStatus === 'unknown') {
+      checkKokoroStatus(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [voiceTab]);
 
   useEffect(() => {
     const loadVoices = () => {
@@ -434,7 +510,7 @@ export const Step3ScriptVoice: React.FC<Step3ScriptVoiceProps> = ({
       window.speechSynthesis.speak(utter);
     });
 
-  const handlePlayCurrent = async () => {
+  const handlePlayBrowser = async () => {
     const text = script.narration.trim();
     if (!text) {
       toast.error('Write or generate narration first.');
@@ -446,26 +522,6 @@ export const Step3ScriptVoice: React.FC<Step3ScriptVoiceProps> = ({
       setIsPlayingTTS(true);
       return;
     }
-    if (useLocalKokoro) {
-      setIsPlayingTTS(true);
-      const toastId = toast.loading('Synthesizing Kokoro audio…');
-      try {
-        const url = await synthesizeKokoroUrl(text, sceneIndex);
-        activeAudioRef.current?.pause();
-        const audio = new Audio(url);
-        activeAudioRef.current = audio;
-        audio.onended = () => setIsPlayingTTS(false);
-        audio.onerror = () => {
-          setIsPlayingTTS(false);
-          toast.error('Audio playback failed.');
-        };
-        toast.dismiss(toastId);
-        await audio.play();
-        return;
-      } catch {
-        toast.error('Kokoro offline — using browser speech instead.', { id: toastId });
-      }
-    }
     if (typeof window !== 'undefined' && window.speechSynthesis) {
       window.speechSynthesis.cancel();
       setIsPlayingTTS(true);
@@ -473,6 +529,35 @@ export const Step3ScriptVoice: React.FC<Step3ScriptVoiceProps> = ({
       await speakBrowserOnce(text);
       setIsPlayingTTS(false);
       setIsPausedTTS(false);
+    }
+  };
+
+  const handlePlayKokoro = async () => {
+    const text = script.narration.trim();
+    if (!text) {
+      toast.error('Write or generate narration first.');
+      return;
+    }
+    setIsPlayingTTS(true);
+    const toastId = toast.loading('Synthesizing Kokoro audio…');
+    try {
+      const url = await synthesizeKokoroUrl(text, sceneIndex);
+      activeAudioRef.current?.pause();
+      const audio = new Audio(url);
+      activeAudioRef.current = audio;
+      audio.onended = () => setIsPlayingTTS(false);
+      audio.onerror = () => {
+        setIsPlayingTTS(false);
+        toast.error('Audio playback failed.');
+      };
+      setKokoroStatus('running');
+      toast.dismiss(toastId);
+      await audio.play();
+    } catch {
+      setIsPlayingTTS(false);
+      setKokoroStatus('not_installed');
+      setKokoroMessage('Could not reach Kokoro. Make sure it is installed & running, then click Re-check.');
+      toast.error('Kokoro offline or not installed.', { id: toastId });
     }
   };
 
@@ -514,10 +599,6 @@ export const Step3ScriptVoice: React.FC<Step3ScriptVoiceProps> = ({
   };
 
   const handleDownloadKokoro = async () => {
-    if (!useLocalKokoro) {
-      toast.info('Enable Local Kokoro TTS below to download audio files.');
-      return;
-    }
     if (!script.narration.trim()) {
       toast.error('No narration text to synthesize.');
       return;
@@ -531,9 +612,12 @@ export const Step3ScriptVoice: React.FC<Step3ScriptVoiceProps> = ({
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
+      setKokoroStatus('running');
       toast.success('Voiceover downloaded.', { id: toastId });
     } catch (err: any) {
-      toast.error(err.message || 'Download failed.', { id: toastId });
+      setKokoroStatus('not_installed');
+      setKokoroMessage('Could not reach Kokoro. Make sure it is installed & running, then click Re-check.');
+      toast.error(err.message || 'Download failed — is Kokoro running?', { id: toastId });
     }
   };
 
@@ -800,185 +884,442 @@ export const Step3ScriptVoice: React.FC<Step3ScriptVoiceProps> = ({
             </div>
           )}
 
-          {/* Browser Voice Reader */}
-          <div className="bf-panel" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: '13.5px', fontWeight: 600 }}>Voice Preview & Table Read</span>
-              <span className={`bf-pill ${useLocalKokoro ? 'bf-pill-amber' : ''}`}>
-                {useLocalKokoro ? 'Kokoro Local' : 'Browser TTS'}
-              </span>
-            </div>
+          {/* Unified 3-Tab Voiceover Studio */}
+          {(() => {
+            const webSourceText =
+              webCopyScope === 'all'
+                ? project.scenes
+                    .map((s) => s.script?.narration?.trim())
+                    .filter(Boolean)
+                    .join(' ')
+                : script.narration.trim();
+            const repeatPromptText = webSourceText
+              ? `Repeat the exact text below verbatim — do not add intros, commentary, quotes, or outros:\n\n${webSourceText}`
+              : '';
+            const copyAndOpenWeb = async (url: string, name: string) => {
+              if (!repeatPromptText) {
+                toast.error('Write or generate narration first.');
+                return;
+              }
+              try {
+                await navigator.clipboard.writeText(repeatPromptText);
+                toast.success(`Copied prompt — opening ${name}. Paste, start OBS, then click Read Aloud.`);
+              } catch {
+                toast.message(`Opening ${name} (copy prompt manually if blocked).`);
+              }
+              window.open(url, '_blank', 'noopener,noreferrer');
+            };
 
-            {!useLocalKokoro && (
-              <div>
-                <label className="bf-label" htmlFor="tts-voice">Browser Voice</label>
-                <select
-                  id="tts-voice"
-                  className="bf-select"
-                  value={selectedVoiceName}
-                  onChange={(e) => setSelectedVoiceName(e.target.value)}
-                >
-                  {voices.length > 0 ? (
-                    voices.map((v) => (
-                      <option key={v.name} value={v.name}>
-                        {v.name} ({v.lang})
-                      </option>
-                    ))
-                  ) : (
-                    <option value="">System default voice</option>
-                  )}
-                </select>
-              </div>
-            )}
+            const kokoroBadge =
+              kokoroStatus === 'running'
+                ? { cls: 'bf-pill-green', text: 'Running' }
+                : kokoroStatus === 'starting'
+                ? { cls: 'bf-pill-amber', text: 'Starting…' }
+                : kokoroStatus === 'checking'
+                ? { cls: 'bf-pill-amber', text: 'Checking…' }
+                : kokoroStatus === 'stopped'
+                ? { cls: 'bf-pill-amber', text: 'Stopped' }
+                : kokoroStatus === 'not_installed'
+                ? { cls: 'bf-pill-red', text: 'Not Installed' }
+                : { cls: '', text: 'Not Checked' };
 
-            <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', marginBottom: '4px' }}>
-                <span className="bf-label" style={{ margin: 0 }}>Speed</span>
-                <strong>{speechRate.toFixed(1)}x</strong>
-              </div>
-              <input
-                type="range"
-                min="0.6"
-                max="1.8"
-                step="0.1"
-                value={speechRate}
-                onChange={(e) => setSpeechRate(Number(e.target.value))}
-                style={{ width: '100%', accentColor: 'var(--accent-primary)' }}
-              />
-            </div>
-
-            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-              {isPlayingTTS && !isPlayingFullScript ? (
-                <>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    icon={<Pause size={13} />}
-                    onClick={() => {
-                      if (typeof window !== 'undefined' && window.speechSynthesis) {
-                        window.speechSynthesis.pause();
-                        setIsPausedTTS(true);
-                      }
+            return (
+              <div className="bf-panel" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: '13.5px', fontWeight: 600 }}>Voiceover Studio</span>
+                  <div
+                    role="tablist"
+                    aria-label="Voiceover method"
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(3, auto)',
+                      gap: '4px',
+                      backgroundColor: 'var(--bg-primary)',
+                      padding: '3px',
+                      borderRadius: '8px',
+                      border: '1px solid var(--border-subtle)',
                     }}
                   >
-                    Pause
-                  </Button>
-                  <Button variant="danger" size="sm" icon={<VolumeX size={13} />} onClick={handleStopAll}>
-                    Stop
-                  </Button>
-                </>
-              ) : (
-                <Button
-                  variant="primary"
-                  size="sm"
-                  icon={<Volume2 size={13} />}
-                  onClick={handlePlayCurrent}
-                  disabled={!script.narration.trim()}
-                >
-                  Play Scene {scene.sceneNumber}
-                </Button>
-              )}
-
-              <Button
-                variant={isPlayingFullScript ? 'danger' : 'secondary'}
-                size="sm"
-                icon={<Play size={13} />}
-                onClick={handleTableRead}
-              >
-                {isPlayingFullScript ? 'Stop Table Read' : 'Table Read All Scenes'}
-              </Button>
-            </div>
-          </div>
-
-          {/* Progressive Disclosure: Local Kokoro + PocketPal Repeat Bot */}
-          <details className="bf-disclosure">
-            <summary>
-              <span>Advanced Local Audio (Kokoro / PocketPal)</span>
-              <ChevronDown size={15} style={{ color: 'var(--text-muted)' }} />
-            </summary>
-            <div className="bf-disclosure-content" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', cursor: 'pointer' }}>
-                <input
-                  type="checkbox"
-                  checked={useLocalKokoro}
-                  onChange={(e) => setUseLocalKokoro(e.target.checked)}
-                />
-                Use Local Kokoro TTS (Pinokio Gradio or OpenAI endpoint)
-              </label>
-
-              {useLocalKokoro && (
-                <>
-                  <div>
-                    <label className="bf-label" htmlFor="kok-url">Kokoro Endpoint URL</label>
-                    <input
-                      id="kok-url"
-                      className="bf-input font-mono"
-                      style={{ fontSize: '12px' }}
-                      value={kokoroUrl}
-                      onChange={(e) => setKokoroUrl(e.target.value)}
-                      placeholder="http://localhost:8880/v1/audio/speech or http://127.0.0.1:7860"
-                    />
-                  </div>
-                  <div className="studio-form-row">
-                    <div>
-                      <label className="bf-label" htmlFor="kok-voice">Kokoro Voice</label>
-                      <select
-                        id="kok-voice"
-                        className="bf-select"
-                        value={kokoroVoice}
-                        onChange={(e) => setKokoroVoice(e.target.value)}
+                    {(
+                      [
+                        { id: 'web', label: 'AI Web Voice' },
+                        { id: 'browser', label: 'Browser Preview' },
+                        { id: 'kokoro', label: 'Local Kokoro' },
+                      ] as const
+                    ).map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={voiceTab === t.id}
+                        onClick={() => setVoiceTab(t.id)}
+                        className={`bf-btn bf-btn-sm ${
+                          voiceTab === t.id ? 'bf-btn-primary' : 'bf-btn-ghost'
+                        }`}
+                        style={{ padding: '4px 9px', fontSize: '11.5px' }}
                       >
-                        {Object.keys(GRADIO_VOICE_MAP).map((vk) => (
-                          <option key={vk} value={vk}>
-                            {vk} — {GRADIO_VOICE_MAP[vk]}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <label className="bf-label" htmlFor="kok-fmt">Format</label>
-                      <select
-                        id="kok-fmt"
-                        className="bf-select"
-                        value={kokoroFormat}
-                        onChange={(e) => setKokoroFormat(e.target.value as 'WAV' | 'MP3')}
-                      >
-                        <option value="WAV">WAV</option>
-                        <option value="MP3">MP3</option>
-                      </select>
-                    </div>
-                  </div>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    icon={<Download size={13} />}
-                    onClick={handleDownloadKokoro}
-                    disabled={!script.narration.trim()}
-                  >
-                    Synthesize & Download Audio
-                  </Button>
-                </>
-              )}
-
-              {script.narration.trim() && (
-                <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '10px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                      PocketPal / Repeat Bot Prompt
-                    </span>
-                    <CopyButton
-                      text={`System: You are an AI voice repeat bot. Output exactly this text verbatim, do not add intros or outros. Then speak it.\n\n"${script.narration}"`}
-                      label="Repeat bot block"
-                      size="sm"
-                    />
-                  </div>
-                  <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    System: You are an AI voice repeat bot… "{script.narration}"
+                        {t.label}
+                      </button>
+                    ))}
                   </div>
                 </div>
-              )}
-            </div>
-          </details>
+
+                {/* Tab 1: AI Web Voice (Simple / Free) */}
+                {voiceTab === 'web' && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                    <ol
+                      style={{
+                        margin: 0,
+                        padding: '10px 12px 10px 28px',
+                        borderRadius: '8px',
+                        backgroundColor: 'var(--bg-primary)',
+                        border: '1px solid var(--border-subtle)',
+                        fontSize: '12px',
+                        lineHeight: 1.55,
+                        color: 'var(--text-secondary)',
+                      }}
+                    >
+                      <li>
+                        Click <strong>Copy &amp; Open Gemini</strong> or <strong>ChatGPT</strong> below.
+                      </li>
+                      <li>Paste the prompt so the AI repeats your script word-for-word.</li>
+                      <li>
+                        Start recording desktop audio in <strong>OBS</strong> (or Audacity), then click the <strong>Read Aloud / Listen</strong> button on the AI reply.
+                      </li>
+                    </ol>
+
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+                      <div style={{ display: 'flex', gap: '5px' }}>
+                        <button
+                          type="button"
+                          onClick={() => setWebCopyScope('scene')}
+                          className={`bf-pill ${webCopyScope === 'scene' ? 'bf-pill-amber' : ''}`}
+                          style={{ cursor: 'pointer' }}
+                        >
+                          This Scene
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setWebCopyScope('all')}
+                          className={`bf-pill ${webCopyScope === 'all' ? 'bf-pill-amber' : ''}`}
+                          style={{ cursor: 'pointer' }}
+                        >
+                          All Scenes
+                        </button>
+                      </div>
+                      <CopyButton text={repeatPromptText} label="Voice repeat prompt" size="sm" />
+                    </div>
+
+                    <textarea
+                      readOnly
+                      className="bf-prompt-box"
+                      rows={4}
+                      style={{ fontSize: '11.5px', minHeight: '86px' }}
+                      value={repeatPromptText}
+                      placeholder="Write or generate narration first to build your repeat-verbatim prompt…"
+                    />
+
+                    <div className="launch-bar">
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        icon={<Copy size={12} />}
+                        disabled={!repeatPromptText}
+                        onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(repeatPromptText);
+                            toast.success('Copied voice repeat prompt.');
+                          } catch {
+                            toast.error('Copy failed.');
+                          }
+                        }}
+                      >
+                        Copy Prompt
+                      </Button>
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        icon={<ExternalLink size={12} />}
+                        disabled={!repeatPromptText}
+                        onClick={() => copyAndOpenWeb('https://gemini.google.com/app', 'Gemini')}
+                      >
+                        Copy &amp; Open Gemini
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        icon={<ExternalLink size={12} />}
+                        disabled={!repeatPromptText}
+                        onClick={() => copyAndOpenWeb('https://chatgpt.com', 'ChatGPT')}
+                        style={{ border: '1px solid var(--border-default)' }}
+                      >
+                        Copy &amp; Open ChatGPT
+                      </Button>
+                    </div>
+
+                    <span style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>
+                      Works with Gemini, ChatGPT, or PocketPal (mobile).
+                    </span>
+                  </div>
+                )}
+
+                {/* Tab 2: Browser Preview */}
+                {voiceTab === 'browser' && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                    <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                      Quick built-in device preview for timing &amp; pacing.
+                    </span>
+                    <div>
+                      <label className="bf-label" htmlFor="tts-voice">Browser Voice</label>
+                      <select
+                        id="tts-voice"
+                        className="bf-select"
+                        value={selectedVoiceName}
+                        onChange={(e) => setSelectedVoiceName(e.target.value)}
+                      >
+                        {voices.length > 0 ? (
+                          voices.map((v) => (
+                            <option key={v.name} value={v.name}>
+                              {v.name} ({v.lang})
+                            </option>
+                          ))
+                        ) : (
+                          <option value="">System default voice</option>
+                        )}
+                      </select>
+                    </div>
+                    <div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', marginBottom: '4px' }}>
+                        <span className="bf-label" style={{ margin: 0 }}>Speed</span>
+                        <strong>{speechRate.toFixed(1)}x</strong>
+                      </div>
+                      <input
+                        type="range"
+                        min="0.6"
+                        max="1.8"
+                        step="0.1"
+                        value={speechRate}
+                        onChange={(e) => setSpeechRate(Number(e.target.value))}
+                        style={{ width: '100%', accentColor: 'var(--accent-primary)' }}
+                      />
+                    </div>
+                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                      {isPlayingTTS && !isPlayingFullScript ? (
+                        <>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            icon={<Pause size={13} />}
+                            onClick={() => {
+                              if (typeof window !== 'undefined' && window.speechSynthesis) {
+                                window.speechSynthesis.pause();
+                                setIsPausedTTS(true);
+                              }
+                            }}
+                          >
+                            Pause
+                          </Button>
+                          <Button variant="danger" size="sm" icon={<VolumeX size={13} />} onClick={handleStopAll}>
+                            Stop
+                          </Button>
+                        </>
+                      ) : (
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          icon={<Volume2 size={13} />}
+                          onClick={handlePlayBrowser}
+                          disabled={!script.narration.trim()}
+                        >
+                          Play Scene {scene.sceneNumber}
+                        </Button>
+                      )}
+                      <Button
+                        variant={isPlayingFullScript ? 'danger' : 'secondary'}
+                        size="sm"
+                        icon={<Play size={13} />}
+                        onClick={handleTableRead}
+                      >
+                        {isPlayingFullScript ? 'Stop Table Read' : 'Table Read All Scenes'}
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Tab 3: Local Kokoro */}
+                {voiceTab === 'kokoro' && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '8px',
+                        flexWrap: 'wrap',
+                        padding: '8px 10px',
+                        borderRadius: '8px',
+                        backgroundColor: 'var(--bg-primary)',
+                        border: '1px solid var(--border-subtle)',
+                      }}
+                    >
+                      <span className={`bf-pill ${kokoroBadge.cls}`}>
+                        Kokoro: {kokoroBadge.text}
+                      </span>
+                      <div style={{ display: 'flex', gap: '6px' }}>
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          icon={kokoroStatus === 'checking' ? <RefreshCw size={12} /> : <Play size={12} />}
+                          onClick={handleStartKokoro}
+                          disabled={kokoroStatus === 'checking'}
+                        >
+                          {kokoroStatus === 'running' ? 'Re-check' : 'Start Kokoro'}
+                        </Button>
+                      </div>
+                    </div>
+
+                    {kokoroStatus === 'not_installed' && (
+                      <div className="bf-banner bf-banner-warn" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '8px', fontSize: '12.5px' }}>
+                        <span>
+                          <strong>Install first:</strong> {kokoroMessage || 'Kokoro TTS isn’t installed yet. Install it via Pinokio or Kokoro-FastAPI, then click Re-check.'}
+                        </span>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                          <a
+                            href="https://www.google.com/search?q=how+to+install+kokoro+tts+pinokio+or+fastapi"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="bf-btn bf-btn-primary bf-btn-sm"
+                            style={{ textDecoration: 'none' }}
+                          >
+                            How to Install Kokoro (Google Search) <ExternalLink size={12} />
+                          </a>
+                          <Button variant="secondary" size="sm" onClick={() => checkKokoroStatus(false)}>
+                            Re-check
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+
+                    {(kokoroStatus === 'starting' || kokoroStatus === 'stopped') && kokoroMessage && (
+                      <div className="bf-banner" style={{ fontSize: '12px', gap: '8px' }}>
+                        <span>{kokoroMessage}</span>
+                        <Button variant="secondary" size="sm" onClick={() => checkKokoroStatus(false)}>
+                          Re-check
+                        </Button>
+                      </div>
+                    )}
+
+                    <div className="studio-form-row">
+                      <div>
+                        <label className="bf-label" htmlFor="kok-voice">Kokoro Voice</label>
+                        <select
+                          id="kok-voice"
+                          className="bf-select"
+                          value={kokoroVoice}
+                          onChange={(e) => setKokoroVoice(e.target.value)}
+                        >
+                          {Object.keys(GRADIO_VOICE_MAP).map((vk) => (
+                            <option key={vk} value={vk}>
+                              {vk} — {GRADIO_VOICE_MAP[vk]}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="bf-label" htmlFor="kok-fmt">Format</label>
+                        <select
+                          id="kok-fmt"
+                          className="bf-select"
+                          value={kokoroFormat}
+                          onChange={(e) => setKokoroFormat(e.target.value as 'WAV' | 'MP3')}
+                        >
+                          <option value="WAV">WAV</option>
+                          <option value="MP3">MP3</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', marginBottom: '4px' }}>
+                        <span className="bf-label" style={{ margin: 0 }}>Speed</span>
+                        <strong>{speechRate.toFixed(1)}x</strong>
+                      </div>
+                      <input
+                        type="range"
+                        min="0.6"
+                        max="1.8"
+                        step="0.1"
+                        value={speechRate}
+                        onChange={(e) => setSpeechRate(Number(e.target.value))}
+                        style={{ width: '100%', accentColor: 'var(--accent-primary)' }}
+                      />
+                    </div>
+
+                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                      {isPlayingTTS && !isPlayingFullScript ? (
+                        <Button variant="danger" size="sm" icon={<VolumeX size={13} />} onClick={handleStopAll}>
+                          Stop
+                        </Button>
+                      ) : (
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          icon={<Volume2 size={13} />}
+                          onClick={handlePlayKokoro}
+                          disabled={!script.narration.trim()}
+                        >
+                          Play Scene {scene.sceneNumber} (Kokoro)
+                        </Button>
+                      )}
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        icon={<Download size={13} />}
+                        onClick={handleDownloadKokoro}
+                        disabled={!script.narration.trim()}
+                      >
+                        Download Audio
+                      </Button>
+                    </div>
+
+                    <details className="bf-disclosure">
+                      <summary style={{ padding: '8px 12px', fontSize: '12px' }}>
+                        <span>Endpoint Settings</span>
+                        <ChevronDown size={14} style={{ color: 'var(--text-muted)' }} />
+                      </summary>
+                      <div className="bf-disclosure-content" style={{ padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                          <button
+                            type="button"
+                            className={`bf-pill ${kokoroUrl.includes('8880') ? 'bf-pill-amber' : ''}`}
+                            style={{ cursor: 'pointer' }}
+                            onClick={() => setKokoroUrl('http://localhost:8880/v1/audio/speech')}
+                          >
+                            FastAPI :8880
+                          </button>
+                          <button
+                            type="button"
+                            className={`bf-pill ${kokoroUrl.includes('7860') ? 'bf-pill-amber' : ''}`}
+                            style={{ cursor: 'pointer' }}
+                            onClick={() => setKokoroUrl('http://127.0.0.1:7860')}
+                          >
+                            Pinokio Gradio :7860
+                          </button>
+                        </div>
+                        <input
+                          className="bf-input font-mono"
+                          style={{ fontSize: '11.5px' }}
+                          value={kokoroUrl}
+                          onChange={(e) => setKokoroUrl(e.target.value)}
+                          placeholder="http://localhost:8880/v1/audio/speech"
+                        />
+                      </div>
+                    </details>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
         </div>
       </div>
 
