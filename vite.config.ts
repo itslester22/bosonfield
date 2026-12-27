@@ -52,11 +52,12 @@ export default defineConfig({
             const forwardHeaders: Record<string, string | string[]> = {}
             for (const [key, value] of Object.entries(req.headers)) {
               const k = key.toLowerCase()
-              if (k === 'host' || k === 'origin' || k === 'referer') continue
+              if (k === 'host' || k === 'origin' || k === 'referer' || k === 'accept-encoding') continue
               if (value !== undefined) {
                 forwardHeaders[key] = value as string | string[]
               }
             }
+            forwardHeaders['accept-encoding'] = 'identity'
             const bodyBuf = Buffer.from(body)
             forwardHeaders['content-length'] = bodyBuf.length.toString()
 
@@ -87,6 +88,9 @@ export default defineConfig({
               }
               if (proxyRes.headers['content-type']) {
                 responseHeaders['Content-Type'] = proxyRes.headers['content-type']
+              }
+              if (proxyRes.headers['content-encoding']) {
+                responseHeaders['Content-Encoding'] = proxyRes.headers['content-encoding']
               }
               if (proxyRes.headers['transfer-encoding']) {
                 responseHeaders['Transfer-Encoding'] = proxyRes.headers['transfer-encoding']
