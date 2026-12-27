@@ -8,6 +8,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { Project } from '../../types/project';
+import { db } from '../../db/database';
 import { Modal } from '../common/Modal';
 import { Button } from '../common/Button';
 
@@ -29,7 +30,9 @@ export const AnimaticModal: React.FC<AnimaticModalProps> = ({
   const [playing, setPlaying] = useState(false);
   const [speakVO, setSpeakVO] = useState(false);
   const [elapsed, setElapsed] = useState(0);
+  const [sceneVideoUrl, setSceneVideoUrl] = useState<string | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
     if (isOpen) {
@@ -46,6 +49,43 @@ export const AnimaticModal: React.FC<AnimaticModalProps> = ({
 
   const currentScene = scenes[index];
   const duration = Math.max(2, currentScene?.duration || 10);
+
+  // Load uploaded video clip for the current scene if present (turns Animatic into rough-cut player)
+  useEffect(() => {
+    if (!isOpen || !currentScene?.id) {
+      setSceneVideoUrl(null);
+      return;
+    }
+    let active = true;
+    let url: string | null = null;
+    db.sceneVideos
+      .get(currentScene.id)
+      .then((rec) => {
+        if (!active) return;
+        if (rec?.blob) {
+          url = URL.createObjectURL(rec.blob);
+          setSceneVideoUrl(url);
+        } else {
+          setSceneVideoUrl(null);
+        }
+      })
+      .catch(() => {
+        if (active) setSceneVideoUrl(null);
+      });
+    return () => {
+      active = false;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [isOpen, currentScene?.id]);
+
+  useEffect(() => {
+    if (!videoRef.current || !sceneVideoUrl) return;
+    if (playing) {
+      videoRef.current.play().catch(() => {});
+    } else {
+      videoRef.current.pause();
+    }
+  }, [playing, sceneVideoUrl]);
 
   // Trigger optional browser TTS when scene changes during playback
   useEffect(() => {
@@ -129,7 +169,24 @@ export const AnimaticModal: React.FC<AnimaticModalProps> = ({
                 position: 'relative',
               }}
             >
-              {currentScene.generatedImageUrl ? (
+              {sceneVideoUrl ? (
+                <video
+                  ref={videoRef}
+                  src={sceneVideoUrl}
+                  controls
+                  playsInline
+                  muted={speakVO}
+                  onEnded={() => {
+                    if (playing && index + 1 < scenes.length) {
+                      setElapsed(0);
+                      setIndex((curr) => curr + 1);
+                    } else if (playing) {
+                      setPlaying(false);
+                    }
+                  }}
+                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                />
+              ) : currentScene.generatedImageUrl ? (
                 <img
                   src={currentScene.generatedImageUrl}
                   alt={currentScene.title}

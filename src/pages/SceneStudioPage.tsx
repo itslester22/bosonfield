@@ -19,9 +19,12 @@ import {
   Sparkles,
   Square,
   Trash2,
+  Upload,
+  Video,
   Wand2,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { db, SceneVideo } from '../db/database';
 import { useProjectStore } from '../store/useProjectStore';
 import { useCharacterStore } from '../store/useCharacterStore';
 import { usePresetStore } from '../store/usePresetStore';
@@ -44,6 +47,10 @@ import {
   resolveSceneCharacters,
 } from '../utils/promptAssembler';
 import { copyImageDataUrlToClipboard } from '../utils/imageCompression';
+import {
+  extractBestFinalFrame,
+  getVideoBlobMetadata,
+} from '../utils/videoFrameExtractor';
 import { Button } from '../components/common/Button';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { CopyButton } from '../components/common/CopyButton';
@@ -55,6 +62,7 @@ import { AnimaticModal } from '../components/studio/AnimaticModal';
 import { ProjectSettingsModal } from '../components/studio/ProjectSettingsModal';
 import { SceneCastBar } from '../components/studio/SceneCastBar';
 import { Step3ScriptVoice } from '../components/studio/Step3ScriptVoice';
+import { VideoFramePickerModal } from '../components/studio/VideoFramePickerModal';
 
 export type StudioStep = 1 | 2 | 3 | 4;
 
@@ -137,6 +145,21 @@ export const SceneStudioPage: React.FC<SceneStudioPageProps> = ({
   const [videoTweaks, setVideoTweaks] = useState<Record<string, string>>({});
   const [tweakingVideoKey, setTweakingVideoKey] = useState<string | null>(null);
 
+  // Uploaded scene video clips + automatic/manual final frame handoff
+  const [currentSceneVideo, setCurrentSceneVideo] = useState<SceneVideo | null>(null);
+  const [currentSceneVideoUrl, setCurrentSceneVideoUrl] = useState<string | null>(null);
+  const [prevSceneVideo, setPrevSceneVideo] = useState<SceneVideo | null>(null);
+  const [isExtractingFrame, setIsExtractingFrame] = useState(false);
+  const [framePickerState, setFramePickerState] = useState<{
+    open: boolean;
+    sourceSceneNum: number;
+    targetSceneId: string;
+    targetSceneNum: number;
+    blob: Blob | null;
+  }>({ open: false, sourceSceneNum: 1, targetSceneId: '', targetSceneNum: 2, blob: null });
+  const prevVideoUploadRef = useRef<HTMLInputElement>(null);
+  const currVideoUploadRef = useRef<HTMLInputElement>(null);
+
   useEffect(() => {
     setActiveStep(initialStep);
   }, [initialStep]);
@@ -158,12 +181,66 @@ export const SceneStudioPage: React.FC<SceneStudioPageProps> = ({
   const scenes = activeProject?.scenes || [];
   const safeIndex = Math.min(Math.max(0, activeSceneIndex), Math.max(0, scenes.length - 1));
   const scene = scenes[safeIndex];
+  const prevScene = safeIndex > 0 ? scenes[safeIndex - 1] : null;
+  const nextScene = safeIndex < scenes.length - 1 ? scenes[safeIndex + 1] : null;
 
   useEffect(() => {
     if (activeSceneIndex !== safeIndex && scenes.length > 0) {
       setActiveSceneIndex(safeIndex);
     }
   }, [activeSceneIndex, safeIndex, scenes.length, setActiveSceneIndex]);
+
+  // Load current & previous scene uploaded video clips from IndexedDB
+  useEffect(() => {
+    if (!scene?.id) {
+      setCurrentSceneVideo(null);
+      setCurrentSceneVideoUrl(null);
+      return;
+    }
+    let active = true;
+    let objUrl: string | null = null;
+    db.sceneVideos
+      .get(scene.id)
+      .then((rec) => {
+        if (!active) return;
+        setCurrentSceneVideo(rec || null);
+        if (rec?.blob) {
+          objUrl = URL.createObjectURL(rec.blob);
+          setCurrentSceneVideoUrl(objUrl);
+        } else {
+          setCurrentSceneVideoUrl(null);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setCurrentSceneVideo(null);
+          setCurrentSceneVideoUrl(null);
+        }
+      });
+    return () => {
+      active = false;
+      if (objUrl) URL.revokeObjectURL(objUrl);
+    };
+  }, [scene?.id]);
+
+  useEffect(() => {
+    if (!prevScene?.id) {
+      setPrevSceneVideo(null);
+      return;
+    }
+    let active = true;
+    db.sceneVideos
+      .get(prevScene.id)
+      .then((rec) => {
+        if (active) setPrevSceneVideo(rec || null);
+      })
+      .catch(() => {
+        if (active) setPrevSceneVideo(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [prevScene?.id]);
 
   const projectChars = useMemo(
     () =>
@@ -255,6 +332,92 @@ export const SceneStudioPage: React.FC<SceneStudioPageProps> = ({
     } catch (err: any) {
       toast.error(err?.message || 'Could not copy image to clipboard.');
     }
+  };
+
+  const saveSceneVideo = async (targetSceneId: string, file: File): Promise<SceneVideo> => {
+    if (!file.type.startsWith('video/')) {
+      throw new Error('Please upload a video file (MP4, WebM, or MOV).');
+    }
+    const meta = await getVideoBlobMetadata(file);
+    const record: SceneVideo = {
+      sceneId: targetSceneId,
+      projectId: activeProject.id,
+      blob: file,
+      filename: file.name,
+      mimeType: file.type,
+      duration: meta.duration,
+      width: meta.width,
+      height: meta.height,
+      updatedAt: new Date(),
+    };
+    await db.sceneVideos.put(record);
+    if (targetSceneId === scene.id) {
+      setCurrentSceneVideo(record);
+      setCurrentSceneVideoUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return URL.createObjectURL(file);
+      });
+    } else if (prevScene && targetSceneId === prevScene.id) {
+      setPrevSceneVideo(record);
+    }
+    return record;
+  };
+
+  const handleAutoExtractToScene = async (
+    videoBlob: Blob,
+    sourceSceneNum: number,
+    targetSceneId: string,
+    targetSceneNum: number
+  ) => {
+    setIsExtractingFrame(true);
+    const toastId = toast.loading(`Finding sharpest final frame from Scene ${sourceSceneNum}…`);
+    try {
+      const result = await extractBestFinalFrame(videoBlob);
+      await updateScene(
+        activeProject.id,
+        targetSceneId,
+        { generatedImageUrl: result.dataUrl },
+        { immediate: true }
+      );
+      toast.success(
+        `Set Scene ${targetSceneNum} frame from Scene ${sourceSceneNum} (${result.time.toFixed(2)}s)!`,
+        { id: toastId }
+      );
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to extract final frame.', { id: toastId });
+    } finally {
+      setIsExtractingFrame(false);
+    }
+  };
+
+  const handleUploadPrevVideoAndExtract = async (file: File) => {
+    if (!prevScene) return;
+    try {
+      const rec = await saveSceneVideo(prevScene.id, file);
+      await handleAutoExtractToScene(rec.blob, prevScene.sceneNumber, scene.id, scene.sceneNumber);
+    } catch (err: any) {
+      toast.error(err?.message || 'Could not save video.');
+    }
+  };
+
+  const handleUploadCurrentVideo = async (file: File) => {
+    const toastId = toast.loading(`Saving Scene ${scene.sceneNumber} video clip…`);
+    try {
+      const rec = await saveSceneVideo(scene.id, file);
+      toast.success(`Saved "${rec.filename}" (${rec.duration.toFixed(1)}s).`, { id: toastId });
+    } catch (err: any) {
+      toast.error(err?.message || 'Could not save video.', { id: toastId });
+    }
+  };
+
+  const handleDeleteCurrentVideo = async () => {
+    await db.sceneVideos.delete(scene.id);
+    setCurrentSceneVideo(null);
+    setCurrentSceneVideoUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return null;
+    });
+    toast.success(`Removed Scene ${scene.sceneNumber} video clip.`);
   };
 
   const toggleProjectCharacter = async (charId: string) => {
@@ -1650,14 +1813,103 @@ export const SceneStudioPage: React.FC<SceneStudioPageProps> = ({
             </div>
           </div>
 
-          {/* Right: Side-by-side Frame Dropzone */}
-          <div className="bf-panel">
+          {/* Right: Side-by-side Frame Dropzone + Video Last-Frame Handoff */}
+          <div className="bf-panel" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <SceneFrameDropzone
               imageUrl={scene.generatedImageUrl}
               aspectRatio={activeProject.aspectRatio || '9:16'}
               label={`2. Paste Scene ${scene.sceneNumber} Frame`}
               onImageChange={(url) => patchScene({ generatedImageUrl: url }, true)}
             />
+
+            {prevScene && (
+              <div
+                style={{
+                  borderTop: '1px solid var(--border-subtle)',
+                  paddingTop: '12px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '8px',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                  <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-primary)', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                    <Video size={13} style={{ color: 'var(--accent-primary)' }} />
+                    Continue from Scene {prevScene.sceneNumber} Video
+                  </span>
+                  {prevSceneVideo && (
+                    <span className="bf-pill bf-pill-green font-mono" style={{ fontSize: '10.5px' }}>
+                      {prevSceneVideo.duration.toFixed(1)}s clip
+                    </span>
+                  )}
+                </div>
+
+                <input
+                  ref={prevVideoUploadRef}
+                  type="file"
+                  accept="video/mp4,video/webm,video/quicktime,video/*"
+                  style={{ display: 'none' }}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) handleUploadPrevVideoAndExtract(f);
+                    e.target.value = '';
+                  }}
+                />
+
+                {prevSceneVideo ? (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      icon={isExtractingFrame ? <RefreshCw size={12} /> : <Sparkles size={12} />}
+                      disabled={isExtractingFrame}
+                      onClick={() =>
+                        handleAutoExtractToScene(
+                          prevSceneVideo.blob,
+                          prevScene.sceneNumber,
+                          scene.id,
+                          scene.sceneNumber
+                        )
+                      }
+                    >
+                      Auto Best Final Frame
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={isExtractingFrame}
+                      onClick={() =>
+                        setFramePickerState({
+                          open: true,
+                          sourceSceneNum: prevScene.sceneNumber,
+                          targetSceneId: scene.id,
+                          targetSceneNum: scene.sceneNumber,
+                          blob: prevSceneVideo.blob,
+                        })
+                      }
+                    >
+                      Pick Exact Frame…
+                    </Button>
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    <span style={{ fontSize: '11.5px', color: 'var(--text-muted)', lineHeight: 1.45 }}>
+                      Already generated Scene {prevScene.sceneNumber}’s video? Upload it to auto-grab its sharpest final frame as Scene {scene.sceneNumber}’s starting frame.
+                    </span>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      icon={<Upload size={12} />}
+                      disabled={isExtractingFrame}
+                      onClick={() => prevVideoUploadRef.current?.click()}
+                      style={{ alignSelf: 'flex-start' }}
+                    >
+                      Upload Scene {prevScene.sceneNumber} Video → Auto Last Frame
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -1870,7 +2122,9 @@ export const SceneStudioPage: React.FC<SceneStudioPageProps> = ({
                 </button>
               )}
               <div style={{ flex: 1 }}>
-                <label className="bf-label" htmlFor="vm-cont">Continuity Handoff</label>
+                <label className="bf-label" htmlFor="vm-cont">
+                  Continuity Handoff <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>(Internal note — don’t paste into generator)</span>
+                </label>
                 <textarea
                   id="vm-cont"
                   className="bf-textarea"
@@ -1879,26 +2133,180 @@ export const SceneStudioPage: React.FC<SceneStudioPageProps> = ({
                   value={scene.videoPrompt?.continuityNote || ''}
                   onChange={(e) => patchVideoField('continuityNote', e.target.value)}
                 />
+                {prevScene && prevSceneVideo && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '8px' }}>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      icon={<Sparkles size={11} />}
+                      disabled={isExtractingFrame}
+                      onClick={() =>
+                        handleAutoExtractToScene(
+                          prevSceneVideo.blob,
+                          prevScene.sceneNumber,
+                          scene.id,
+                          scene.sceneNumber
+                        )
+                      }
+                      style={{ fontSize: '11px', padding: '4px 8px' }}
+                    >
+                      Auto from S{prevScene.sceneNumber}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() =>
+                        setFramePickerState({
+                          open: true,
+                          sourceSceneNum: prevScene.sceneNumber,
+                          targetSceneId: scene.id,
+                          targetSceneNum: scene.sceneNumber,
+                          blob: prevSceneVideo.blob,
+                        })
+                      }
+                      style={{ fontSize: '11px', padding: '4px 8px', border: '1px solid var(--border-default)' }}
+                    >
+                      Pick Frame
+                    </Button>
+                  </div>
+                )}
               </div>
             </div>
+          </div>
+
+          {/* Scene Generated Video Clip Upload & Next-Scene Last-Frame Handoff */}
+          <div className="bf-panel" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <Video size={15} style={{ color: 'var(--accent-primary)' }} />
+                <strong style={{ fontSize: '13.5px' }}>
+                  Scene {scene.sceneNumber} Generated Video Clip
+                </strong>
+                {currentSceneVideo && (
+                  <span className="bf-pill bf-pill-green font-mono">
+                    {currentSceneVideo.duration.toFixed(1)}s · {currentSceneVideo.filename}
+                  </span>
+                )}
+              </div>
+              <div style={{ display: 'flex', gap: '6px' }}>
+                <input
+                  ref={currVideoUploadRef}
+                  type="file"
+                  accept="video/mp4,video/webm,video/quicktime,video/*"
+                  style={{ display: 'none' }}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) handleUploadCurrentVideo(f);
+                    e.target.value = '';
+                  }}
+                />
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={<Upload size={12} />}
+                  onClick={() => currVideoUploadRef.current?.click()}
+                >
+                  {currentSceneVideo ? 'Replace Video' : 'Upload Clip'}
+                </Button>
+                {currentSceneVideo && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    icon={<Trash2 size={12} />}
+                    onClick={handleDeleteCurrentVideo}
+                    style={{ color: 'var(--accent-danger)' }}
+                    aria-label="Remove uploaded video"
+                  />
+                )}
+              </div>
+            </div>
+
+            {currentSceneVideo && currentSceneVideoUrl ? (
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '14px' }}>
+                <video
+                  src={currentSceneVideoUrl}
+                  controls
+                  playsInline
+                  style={{
+                    maxHeight: '180px',
+                    maxWidth: '300px',
+                    borderRadius: '8px',
+                    border: '1px solid var(--border-default)',
+                    background: '#07070a',
+                  }}
+                />
+                {nextScene ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', flex: 1, minWidth: '220px' }}>
+                    <span style={{ fontSize: '12.5px', color: 'var(--text-secondary)', lineHeight: 1.45 }}>
+                      Send this clip’s final frame straight into <strong>Scene {nextScene.sceneNumber} ({nextScene.title})</strong> as its starting frame for seamless continuity.
+                    </span>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        icon={isExtractingFrame ? <RefreshCw size={12} /> : <Sparkles size={12} />}
+                        disabled={isExtractingFrame}
+                        onClick={() =>
+                          handleAutoExtractToScene(
+                            currentSceneVideo.blob,
+                            scene.sceneNumber,
+                            nextScene.id,
+                            nextScene.sceneNumber
+                          )
+                        }
+                      >
+                        Auto-Send Best Last Frame → Scene {nextScene.sceneNumber}
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        disabled={isExtractingFrame}
+                        onClick={() =>
+                          setFramePickerState({
+                            open: true,
+                            sourceSceneNum: scene.sceneNumber,
+                            targetSceneId: nextScene.id,
+                            targetSceneNum: nextScene.sceneNumber,
+                            blob: currentSceneVideo.blob,
+                          })
+                        }
+                      >
+                        Pick Frame → Scene {nextScene.sceneNumber}
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <span style={{ fontSize: '12.5px', color: 'var(--text-muted)' }}>
+                    Final scene clip saved — preview the full sequence inside Animatic!
+                  </span>
+                )}
+              </div>
+            ) : (
+              <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                Upload the MP4/WebM clip you generated for Scene {scene.sceneNumber} to preview it in Animatic and automatically grab its sharpest final frame for {nextScene ? `Scene ${nextScene.sceneNumber}` : 'archiving'}.
+              </span>
+            )}
           </div>
 
           {/* Model Output Cards */}
           <div className="video-cards-grid">
             {(
               [
-                { key: 'veoPrompt', label: 'Google Veo 3' },
-                { key: 'klingPrompt', label: 'Kling 2.x' },
-                { key: 'wanLtxPrompt', label: 'Wan 2.2 / LTX-2.5' },
-                { key: 'runwayPrompt', label: 'Runway Gen-3' },
-                { key: 'generalPrompt', label: 'Universal Prompt' },
+                { key: 'veoPrompt', label: 'Google Veo 3', hint: 'Best for Gemini & Flow' },
+                { key: 'klingPrompt', label: 'Kling 2.x', hint: 'Physics & realism' },
+                { key: 'wanLtxPrompt', label: 'Wan 2.2 / LTX-2.5', hint: 'Open-source video' },
+                { key: 'runwayPrompt', label: 'Runway Gen-3', hint: 'Camera control' },
+                { key: 'generalPrompt', label: 'Universal Prompt', hint: 'Fallback for other tools' },
               ] as const
-            ).map(({ key, label }) => {
+            ).map(({ key, label, hint }) => {
               const val = scene.videoPrompt?.[key] || '';
               return (
                 <div key={key} className="bf-panel" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <strong style={{ fontSize: '13.5px' }}>{label}</strong>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                      <strong style={{ fontSize: '13.5px' }}>{label}</strong>
+                      <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{hint}</span>
+                    </div>
                     <span className="bf-pill font-mono">{activeProject.aspectRatio || '9:16'}</span>
                   </div>
                   <textarea
@@ -2011,6 +2419,25 @@ export const SceneStudioPage: React.FC<SceneStudioPageProps> = ({
           </div>
         )}
       </Modal>
+
+      <VideoFramePickerModal
+        isOpen={framePickerState.open}
+        onClose={() => setFramePickerState((prev) => ({ ...prev, open: false }))}
+        sourceSceneNumber={framePickerState.sourceSceneNum}
+        targetSceneNumber={framePickerState.targetSceneNum}
+        videoBlob={framePickerState.blob}
+        onSelectFrame={async (dataUrl, time) => {
+          await updateScene(
+            activeProject.id,
+            framePickerState.targetSceneId,
+            { generatedImageUrl: dataUrl },
+            { immediate: true }
+          );
+          toast.success(
+            `Set Scene ${framePickerState.targetSceneNum} frame from Scene ${framePickerState.sourceSceneNum} (${time.toFixed(2)}s).`
+          );
+        }}
+      />
 
       <ConfirmDialog
         isOpen={Boolean(deleteSceneTarget)}

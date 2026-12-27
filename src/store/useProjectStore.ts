@@ -241,6 +241,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     pendingProjects.delete(id);
 
     await db.projects.delete(id);
+    await db.sceneVideos.where('projectId').equals(id).delete();
 
     set((state) => ({
       activeProject: state.activeProject?.id === id ? null : state.activeProject,
@@ -350,6 +351,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       .filter((s) => s.id !== sceneId)
       .map((s, idx) => ({ ...s, sceneNumber: idx + 1 }));
 
+    await db.sceneVideos.delete(sceneId);
     await get().updateProject(projectId, { scenes: filtered }, { immediate: true });
   },
 

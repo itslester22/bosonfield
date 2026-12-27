@@ -14,6 +14,18 @@ export interface ChatMessage {
   tokensUsed?: number;
 }
 
+export interface SceneVideo {
+  sceneId: string;
+  projectId: string;
+  blob: Blob;
+  filename: string;
+  mimeType: string;
+  duration: number;
+  width: number;
+  height: number;
+  updatedAt: Date;
+}
+
 export const DEFAULT_SETTINGS: AppSettings = {
   api: {
     providers: [
@@ -84,6 +96,7 @@ export class VideoStudioDatabase extends Dexie {
   characters!: Table<Character>;
   chatMessages!: Table<ChatMessage>;
   settings!: Table<{ key: string; value: any }>;
+  sceneVideos!: Table<SceneVideo>;
 
   constructor() {
     super('VideoStudioDatabase');
@@ -92,6 +105,13 @@ export class VideoStudioDatabase extends Dexie {
       characters: 'id, name, alias, createdAt',
       chatMessages: 'id, projectId, timestamp',
       settings: 'key',
+    });
+    this.version(2).stores({
+      projects: 'id, name, status, createdAt',
+      characters: 'id, name, alias, createdAt',
+      chatMessages: 'id, projectId, timestamp',
+      settings: 'key',
+      sceneVideos: 'sceneId, projectId, updatedAt',
     });
   }
 }
