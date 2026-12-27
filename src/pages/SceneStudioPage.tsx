@@ -290,6 +290,63 @@ export const SceneStudioPage: React.FC<SceneStudioPageProps> = ({
     await patchScene({ characterIds: next }, true);
   };
 
+  const computeImageInputSignature = (targetScene: Scene, charIds: string[]) =>
+    JSON.stringify({
+      charIds: [...charIds].sort(),
+      description: targetScene.description?.trim() || '',
+      setting: targetScene.setting?.trim() || '',
+      action: targetScene.action?.trim() || '',
+      styleId,
+      moodId,
+      modifiers: [...selectedModifiers].sort(),
+      shotType: targetScene.camera.shotType,
+      angle: targetScene.camera.angle,
+      focalLength: targetScene.camera.lens?.focalLength ?? 35,
+      lightSetup: targetScene.lighting.setup,
+      lightTemp: targetScene.lighting.temperature ?? 5000,
+      aspectRatio: activeProject.aspectRatio || '9:16',
+    });
+
+  const sortedIdsEqual = (a: string[], b: string[]) => {
+    const sa = [...a].sort();
+    const sb = [...b].sort();
+    return sa.length === sb.length && sa.every((v, i) => v === sb[i]);
+  };
+
+  const currentImageSig = computeImageInputSignature(scene, effectiveSceneCharIds);
+
+  const imagePromptStaleReason = (() => {
+    const ip = scene.imagePrompt;
+    if (!ip?.assembledPrompt?.trim()) return null;
+
+    if (Array.isArray(ip.usedCharacterIds)) {
+      if (!sortedIdsEqual(ip.usedCharacterIds, effectiveSceneCharIds)) {
+        return 'Cast changed — this prompt does not match your current scene cast yet.';
+      }
+    } else if (effectiveSceneChars.length > 0) {
+      const hay = `${ip.characterSnippet || ''} ${ip.assembledPrompt || ''}`.toLowerCase();
+      const missingChar = effectiveSceneChars.some((c) => {
+        const nameLower = c.name.toLowerCase();
+        const firstToken = nameLower.split(/[\s,]+/).find((t) => t.length >= 3) || nameLower;
+        return !hay.includes(firstToken) && !hay.includes(c.alias.toLowerCase());
+      });
+      if (missingChar) {
+        return 'Cast changed — this prompt does not appear to include your assigned character yet.';
+      }
+    }
+
+    if (ip.inputSignature && ip.inputSignature !== currentImageSig) {
+      return 'Story, style, or Cinema Rig changed since this prompt was generated.';
+    }
+    return null;
+  })();
+
+  const videoCastOutdated = Boolean(
+    scene.videoPrompt &&
+      Array.isArray(scene.videoPrompt.usedCharacterIds) &&
+      !sortedIdsEqual(scene.videoPrompt.usedCharacterIds, effectiveSceneCharIds)
+  );
+
   const buildLocalAssembledPrompt = () => {
     const stylePreset = STYLE_PRESETS.find((s) => s.id === styleId);
     const moodPreset = MOODS.find((m) => m.id === moodId);
@@ -404,6 +461,9 @@ export const SceneStudioPage: React.FC<SceneStudioPageProps> = ({
       previousScenePrompt: prevPrompt,
     });
 
+    const charIds = matchedChars.map((c) => c.id);
+    const inputSignature = computeImageInputSignature(targetScene, charIds);
+
     await updateScene(
       activeProject.id,
       targetScene.id,
@@ -412,6 +472,8 @@ export const SceneStudioPage: React.FC<SceneStudioPageProps> = ({
           ...res,
           id: targetScene.imagePrompt?.id || `imgp_${Date.now()}_${targetScene.sceneNumber}`,
           sceneId: targetScene.id,
+          usedCharacterIds: charIds,
+          inputSignature,
           createdAt: new Date(),
         },
       },
@@ -541,6 +603,8 @@ export const SceneStudioPage: React.FC<SceneStudioPageProps> = ({
       aspectRatio: activeProject.aspectRatio || '9:16',
     });
 
+    const charIds = matchedChars.map((c) => c.id);
+
     await updateScene(
       activeProject.id,
       targetScene.id,
@@ -549,6 +613,7 @@ export const SceneStudioPage: React.FC<SceneStudioPageProps> = ({
           ...res,
           id: targetScene.videoPrompt?.id || `vidp_${Date.now()}_${targetScene.sceneNumber}`,
           sceneId: targetScene.id,
+          usedCharacterIds: charIds,
           createdAt: new Date(),
         },
       },
@@ -1392,6 +1457,8 @@ export const SceneStudioPage: React.FC<SceneStudioPageProps> = ({
                         assembledPrompt: assembled,
                         aiEnhancedPrompt: null,
                         targetGenerator: 'gemini',
+                        usedCharacterIds: [...effectiveSceneCharIds],
+                        inputSignature: currentImageSig,
                         createdAt: new Date(),
                       },
                     });
@@ -1425,6 +1492,21 @@ export const SceneStudioPage: React.FC<SceneStudioPageProps> = ({
                   </Button>
                 )}
               </div>
+
+              {imagePromptStaleReason && (
+                <div className="bf-banner bf-banner-warn" style={{ padding: '8px 11px', fontSize: '12.5px' }}>
+                  <span>{imagePromptStaleReason}</span>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    icon={isGeneratingImage ? <RefreshCw size={12} /> : <Sparkles size={12} />}
+                    onClick={handleGenerateImagePrompt}
+                    disabled={isGeneratingImage || Boolean(imgBatchProgress)}
+                  >
+                    Regenerate Now
+                  </Button>
+                </div>
+              )}
 
               <div>
                 <label className="bf-label" htmlFor="im-prompt">
@@ -1637,6 +1719,21 @@ export const SceneStudioPage: React.FC<SceneStudioPageProps> = ({
             onToggleSceneChar={toggleSceneCharacter}
             onNavigateCharacters={() => navigate('/characters')}
           />
+
+          {videoCastOutdated && (
+            <div className="bf-banner bf-banner-warn" style={{ padding: '8px 11px', fontSize: '12.5px' }}>
+              <span>Cast changed since these video prompts were generated.</span>
+              <Button
+                variant="primary"
+                size="sm"
+                icon={isGeneratingVideo ? <RefreshCw size={12} /> : <Sparkles size={12} />}
+                onClick={handleGenerateVideoPrompts}
+                disabled={isGeneratingVideo || Boolean(vidBatchProgress)}
+              >
+                Regenerate Video Prompts
+              </Button>
+            </div>
+          )}
 
           <div className="bf-panel studio-split-grid">
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>

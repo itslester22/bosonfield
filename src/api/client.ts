@@ -446,8 +446,8 @@ Camera & Lens Rig: ${params.cameraConfig}
 Lighting & Atmosphere Rig: ${params.lightingConfig}
 Style Preset details: ${params.stylePreset}
 ${params.aspectRatio ? `Aspect Ratio Target: ${params.aspectRatio}. CRITICAL: Start assembledPrompt with the orientation tag matching ${params.aspectRatio}.` : ''}
-${params.characterSnippet ? `Character(s) (text): ${params.characterSnippet}` : ''}
-${params.characterImages && params.characterImages.length > 0 ? '[Character reference image(s) attached — prioritize visual accuracy from the images]' : ''}
+${params.characterSnippet ? `MANDATORY CHARACTER(S) — MUST APPEAR EXACTLY AS DESCRIBED (DO NOT SWAP OUTFIT, HAIR, OR EYES): ${params.characterSnippet}` : ''}
+${params.characterImages && params.characterImages.length > 0 ? '[Character reference image(s) attached — preserve every visual detail from BOTH the text character sheet above and the attached reference image(s)]' : ''}
 ${params.previousScenePrompt ? `[PREVIOUS SCENE PROMPT FOR CONTINUITY]: "${params.previousScenePrompt}"\nCarry over wardrobe, props, and style verbatim unless changed.` : ''}
 ${params.customModifiers && params.customModifiers.length > 0 ? `Custom Modifiers: ${params.customModifiers.join(', ')}` : ''}
 ${params.negativePrompt ? `Exclude: ${params.negativePrompt}` : ''}
@@ -497,8 +497,8 @@ Action taking place: ${params.action}
 Camera & Lens Rig: ${params.cameraConfig}
 Lighting & Atmosphere Rig: ${params.lightingConfig}
 ${params.aspectRatio ? `Aspect Ratio Target: ${params.aspectRatio}. CRITICAL: ALL prompt variants (veoPrompt, runwayPrompt, klingPrompt, wanLtxPrompt, generalPrompt) MUST begin with the framing tag matching ${params.aspectRatio}.` : ''}
-${params.characterSnippet ? `Character(s) (text): ${params.characterSnippet}` : ''}
-${params.characterImages && params.characterImages.length > 0 ? '[Character reference image(s) attached — preserve visual identity]' : ''}
+${params.characterSnippet ? `MANDATORY CHARACTER(S) — MUST APPEAR EXACTLY AS DESCRIBED (DO NOT SWAP OUTFIT, HAIR, OR EYES): ${params.characterSnippet}` : ''}
+${params.characterImages && params.characterImages.length > 0 ? '[Character reference image(s) attached — preserve every visual detail from BOTH the text character sheet above and the attached reference image(s)]' : ''}
 ${params.sceneImage ? '[Generated STILL scene frame attached — animate directly from this starting image]' : ''}
 ${params.continuityNote ? `Continuity from previous scene: ${params.continuityNote}` : ''}
 `;

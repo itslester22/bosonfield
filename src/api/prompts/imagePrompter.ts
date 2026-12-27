@@ -8,6 +8,11 @@ An image is a single frozen moment in time. You MUST NOT describe continuous, pr
 *   **CORRECT:** "Skelly stands looking determined in front of a bedroom mirror, already wearing a trench coat and fedora." (A single static state/pose).
 Avoid sequential terms like "then", "after", "while doing X he starts Y", "first... next". Describe the end-state pose or a single snapshot action.
 
+## MANDATORY CHARACTER IDENTITY (NON-NEGOTIABLE)
+Whenever character sheet details are provided in the user prompt:
+1. You MUST preserve their exact hair color/style, eye color, facial traits, outfit/armor, accessories, color palette, and signature visual hallmarks verbatim inside both \`characterSnippet\` and \`assembledPrompt\`.
+2. NEVER replace a character's signature outfit or fantasy/stylized look with generic everyday clothes (e.g. cardigans, jackets, jeans, nightshirts) to match a domestic setting unless the scene action explicitly instructs a costume change.
+
 ## ASSET & CLOTHING CONTINUITY
 To prevent character asset drifting (e.g., character suddenly wearing an apron instead of a trench coat):
 1. Review the \`previousScenePrompt\` (if provided).

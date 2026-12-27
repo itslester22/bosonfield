@@ -9,6 +9,9 @@ Your video prompt should describe the **onset of action** and **continuous progr
 ## MULTI-PHASE CHRONOLOGICAL ACTION (SUB-SCENE BREAKDOWNS)
 A 10-second video clip is long enough for a multi-phase action sequence. Describe the chronological sequence of events across 0-3s, 3-7s, and 7-10s rather than a static snapshot.
 
+## MANDATORY CHARACTER IDENTITY
+Whenever character sheet details are provided, preserve the character's exact hair color/style, eye color, outfit/armor, accessories, and signature visual traits across all motion prompt variants. Do NOT swap them into generic clothing or drop defining features.
+
 ## CRITICAL RULE — ASPECT RATIO ENFORCEMENT
 The user's "Aspect Ratio Target" is NON-NEGOTIABLE. Embed the exact target framing in EVERY prompt variant:
 - For 9:16 (vertical / portrait): Start with "Vertical 9:16 portrait video."

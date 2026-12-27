@@ -15,6 +15,8 @@ export interface ImagePrompt {
   aiEnhancedPrompt: string | null; // AI-refined version
 
   targetGenerator: 'gemini' | 'midjourney' | 'dalle' | 'flux' | 'general';
+  usedCharacterIds?: string[];
+  inputSignature?: string;
   createdAt: Date;
 }
 
@@ -41,5 +43,7 @@ export interface VideoPrompt {
   };
 
   continuityNote: string; // How this scene transitions to next
+  usedCharacterIds?: string[];
+  inputSignature?: string;
   createdAt: Date;
 }
