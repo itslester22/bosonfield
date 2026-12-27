@@ -1,5 +1,6 @@
 import { CameraConfig, LightingConfig } from '../types/cinema';
 import { Character } from '../types/character';
+import { Scene } from '../types/scene';
 
 export function formatCamera(camera?: CameraConfig): string {
   if (!camera) return '';
@@ -111,6 +112,20 @@ export function resolveCharacterAliases(
 
   if (matched.length > 0) return matched;
   return fallbackToAll ? characters : [];
+}
+
+export function resolveSceneCharacters(
+  scene: Pick<Scene, 'characterIds' | 'description' | 'action'>,
+  projectChars: Character[]
+): Character[] {
+  if (Array.isArray(scene.characterIds)) {
+    return projectChars.filter((c) => scene.characterIds!.includes(c.id));
+  }
+  return resolveCharacterAliases(
+    `${scene.description || ''} ${scene.action || ''}`,
+    projectChars,
+    true
+  );
 }
 
 export function formatCharacterSnippets(characters: Character[]): string {

@@ -1,5 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
+  ArrowLeft,
+  Check,
   ClipboardPaste,
   Edit2,
   Plus,
@@ -10,6 +13,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useCharacterStore } from '../store/useCharacterStore';
+import { useProjectStore } from '../store/useProjectStore';
 import { useUIStore } from '../store/useUIStore';
 import { aiClient } from '../api/client';
 import {
@@ -22,13 +26,16 @@ import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { LoadingSpinner } from '../components/common/LoadingSpinner';
 
 export const CharacterStudioPage: React.FC = () => {
+  const navigate = useNavigate();
   const { characters, isLoading, loadCharacters, addCharacter, updateCharacter, deleteCharacter } =
     useCharacterStore();
+  const { activeProject, updateProject } = useProjectStore();
   const { setActivePage } = useUIStore();
 
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
+  const [assignToActive, setAssignToActive] = useState(true);
 
   const [name, setName] = useState('');
   const [alias, setAlias] = useState('');
@@ -63,6 +70,7 @@ export const CharacterStudioPage: React.FC = () => {
     setPersonality('');
     setReferenceImages([]);
     setAiRawInput('');
+    setAssignToActive(true);
   };
 
   const openEdit = (id: string) => {
@@ -123,7 +131,7 @@ export const CharacterStudioPage: React.FC = () => {
       });
       toast.success('Character updated.');
     } else {
-      await addCharacter({
+      const newId = await addCharacter({
         name: name.trim(),
         alias: cleanAlias,
         description: body || name.trim(),
@@ -132,9 +140,28 @@ export const CharacterStudioPage: React.FC = () => {
         referenceImages,
         variants: [],
       });
-      toast.success('Character created.');
+      if (activeProject && assignToActive) {
+        const nextIds = Array.from(new Set([...(activeProject.characterIds || []), newId]));
+        await updateProject(activeProject.id, { characterIds: nextIds }, { immediate: true });
+        toast.success(`Character created & assigned to "${activeProject.name}".`);
+      } else {
+        toast.success('Character created.');
+      }
     }
     setIsEditorOpen(false);
+  };
+
+  const toggleInActiveProject = async (charId: string) => {
+    if (!activeProject) return;
+    const curr = activeProject.characterIds || [];
+    const exists = curr.includes(charId);
+    const next = exists ? curr.filter((id) => id !== charId) : [...curr, charId];
+    await updateProject(activeProject.id, { characterIds: next }, { immediate: true });
+    toast.success(
+      exists
+        ? `Removed from "${activeProject.name}".`
+        : `Assigned to "${activeProject.name}".`
+    );
   };
 
   const handleAIParsing = async () => {
@@ -197,16 +224,28 @@ export const CharacterStudioPage: React.FC = () => {
             Mention characters with <code className="font-mono">@alias</code> inside any scene action to inject their exact look automatically.
           </p>
         </div>
-        <Button
-          variant="primary"
-          icon={<Plus size={15} />}
-          onClick={() => {
-            resetForm();
-            setIsEditorOpen(true);
-          }}
-        >
-          New Character
-        </Button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          {activeProject && (
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={<ArrowLeft size={14} />}
+              onClick={() => navigate(`/project/${activeProject.id}/studio`)}
+            >
+              Back to {activeProject.name}
+            </Button>
+          )}
+          <Button
+            variant="primary"
+            icon={<Plus size={15} />}
+            onClick={() => {
+              resetForm();
+              setIsEditorOpen(true);
+            }}
+          >
+            New Character
+          </Button>
+        </div>
       </div>
 
       {isLoading ? (
@@ -265,18 +304,37 @@ export const CharacterStudioPage: React.FC = () => {
                 {c.promptSnippet || c.description}
               </p>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '6px', marginTop: 'auto', borderTop: '1px solid var(--border-subtle)', paddingTop: '10px' }}>
-                <Button variant="secondary" size="sm" icon={<Edit2 size={13} />} onClick={() => openEdit(c.id)}>
-                  Edit
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  icon={<Trash2 size={13} />}
-                  onClick={() => setDeleteTarget({ id: c.id, name: c.name })}
-                  style={{ color: 'var(--accent-danger)' }}
-                  aria-label={`Delete ${c.name}`}
-                />
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', marginTop: 'auto', borderTop: '1px solid var(--border-subtle)', paddingTop: '10px', flexWrap: 'wrap' }}>
+                {activeProject ? (
+                  (() => {
+                    const inProj = (activeProject.characterIds || []).includes(c.id);
+                    return (
+                      <Button
+                        variant={inProj ? 'success' : 'secondary'}
+                        size="sm"
+                        icon={inProj ? <Check size={12} /> : <Plus size={12} />}
+                        onClick={() => toggleInActiveProject(c.id)}
+                      >
+                        {inProj ? 'In Project' : 'Add to Project'}
+                      </Button>
+                    );
+                  })()
+                ) : (
+                  <span />
+                )}
+                <div style={{ display: 'flex', gap: '6px' }}>
+                  <Button variant="secondary" size="sm" icon={<Edit2 size={13} />} onClick={() => openEdit(c.id)}>
+                    Edit
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    icon={<Trash2 size={13} />}
+                    onClick={() => setDeleteTarget({ id: c.id, name: c.name })}
+                    style={{ color: 'var(--accent-danger)' }}
+                    aria-label={`Delete ${c.name}`}
+                  />
+                </div>
               </div>
             </article>
           ))}
@@ -429,6 +487,26 @@ export const CharacterStudioPage: React.FC = () => {
             <label className="bf-label" htmlFor="ch-pers">Personality / Posture</label>
             <input id="ch-pers" className="bf-input" value={personality} onChange={(e) => setPersonality(e.target.value)} />
           </div>
+
+          {!editingId && activeProject && (
+            <label
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                fontSize: '13px',
+                color: 'var(--text-primary)',
+                cursor: 'pointer',
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={assignToActive}
+                onChange={(e) => setAssignToActive(e.target.checked)}
+              />
+              Assign to active project: <strong>{activeProject.name}</strong>
+            </label>
+          )}
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', borderTop: '1px solid var(--border-subtle)', paddingTop: '12px' }}>
             <Button variant="secondary" size="sm" onClick={() => setIsEditorOpen(false)}>

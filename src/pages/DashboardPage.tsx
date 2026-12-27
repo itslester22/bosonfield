@@ -608,9 +608,45 @@ export const DashboardPage: React.FC = () => {
             />
           </div>
 
+          {characters.length > 0 && (
+            <div>
+              <span className="bf-label">Assign Cast (Optional)</span>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                {characters.map((c) => {
+                  const active = selectedCharIds.includes(c.id);
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() =>
+                        setSelectedCharIds((prev) =>
+                          prev.includes(c.id) ? prev.filter((id) => id !== c.id) : [...prev, c.id]
+                        )
+                      }
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '5px',
+                        padding: '5px 10px',
+                        borderRadius: '9999px',
+                        fontSize: '12px',
+                        border: `1px solid ${active ? 'var(--accent-primary)' : 'var(--border-default)'}`,
+                        background: active ? 'var(--accent-soft)' : 'var(--bg-tertiary)',
+                        color: active ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <UserCheck size={12} /> {c.name} (@{c.alias})
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           <details className="bf-disclosure">
             <summary>
-              <span>Genre, Tone & Cast (Optional)</span>
+              <span>Genre & Tone (Optional)</span>
               <ChevronDown size={15} style={{ color: 'var(--text-muted)' }} />
             </summary>
             <div className="bf-disclosure-content" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
@@ -680,42 +716,6 @@ export const DashboardPage: React.FC = () => {
                   />
                 </div>
               </div>
-
-              {characters.length > 0 && (
-                <div>
-                  <span className="bf-label">Assign Cast</span>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                    {characters.map((c) => {
-                      const active = selectedCharIds.includes(c.id);
-                      return (
-                        <button
-                          key={c.id}
-                          type="button"
-                          onClick={() =>
-                            setSelectedCharIds((prev) =>
-                              prev.includes(c.id) ? prev.filter((id) => id !== c.id) : [...prev, c.id]
-                            )
-                          }
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '5px',
-                            padding: '5px 10px',
-                            borderRadius: '9999px',
-                            fontSize: '12px',
-                            border: `1px solid ${active ? 'var(--accent-primary)' : 'var(--border-default)'}`,
-                            background: active ? 'var(--accent-soft)' : 'var(--bg-tertiary)',
-                            color: active ? 'var(--accent-primary)' : 'var(--text-secondary)',
-                            cursor: 'pointer',
-                          }}
-                        >
-                          <UserCheck size={12} /> {c.name} (@{c.alias})
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
             </div>
           </details>
 

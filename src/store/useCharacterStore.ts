@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { Character, CharacterVariant } from '../types/character';
+import { Character } from '../types/character';
 import { db } from '../db/database';
 
 interface CharacterState {
@@ -9,7 +9,7 @@ interface CharacterState {
   addCharacter: (character: Omit<Character, 'id' | 'createdAt' | 'updatedAt' | 'promptSnippet'>) => Promise<string>;
   updateCharacter: (id: string, updates: Partial<Omit<Character, 'id' | 'createdAt' | 'updatedAt'>>) => Promise<void>;
   deleteCharacter: (id: string) => Promise<void>;
-  generatePromptSnippet: (appearance: Character['appearance']) => string;
+  generatePromptSnippet: (appearance: Character['appearance'], name?: string) => string;
 }
 
 export const useCharacterStore = create<CharacterState>((set, get) => ({
@@ -32,7 +32,7 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
     const now = new Date();
     
     // Auto-generate snippet
-    const promptSnippet = get().generatePromptSnippet(charData.appearance);
+    const promptSnippet = get().generatePromptSnippet(charData.appearance, charData.name);
 
     const character: Character = {
       ...charData,
@@ -53,9 +53,10 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
 
     const now = new Date();
     const updatedAppearance = { ...character.appearance, ...updates.appearance };
-    const promptSnippet = updates.appearance 
-      ? get().generatePromptSnippet(updatedAppearance)
-      : character.promptSnippet;
+    const promptSnippet =
+      updates.appearance || updates.name
+        ? get().generatePromptSnippet(updatedAppearance, updates.name ?? character.name)
+        : character.promptSnippet;
 
     const updatedCharacter: Character = {
       ...character,
@@ -73,19 +74,23 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
     await get().loadCharacters();
   },
 
-  generatePromptSnippet: (appearance) => {
+  generatePromptSnippet: (appearance, name) => {
     const parts: string[] = [];
-    
+
     if (appearance.body) parts.push(appearance.body);
     if (appearance.face) parts.push(appearance.face);
     if (appearance.clothing) parts.push(appearance.clothing);
     if (appearance.accessories) parts.push(appearance.accessories);
     if (appearance.distinguishingFeatures) parts.push(appearance.distinguishingFeatures);
-    
+
     if (appearance.colors && appearance.colors.length > 0) {
       parts.push(`color scheme featuring ${appearance.colors.join(', ')}`);
     }
 
-    return parts.join(', ');
+    const body = parts.join(', ');
+    if (name && body && !body.toLowerCase().includes(name.toLowerCase())) {
+      return `${name}: ${body}`;
+    }
+    return body || name || '';
   },
 }));

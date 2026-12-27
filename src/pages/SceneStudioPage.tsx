@@ -9,10 +9,12 @@ import {
   ChevronRight,
   Download,
   Film,
+  KeyRound,
   Play,
   Plus,
   RefreshCw,
   Settings,
+  SlidersHorizontal,
   Sparkles,
   Square,
   Trash2,
@@ -22,6 +24,7 @@ import { toast } from 'sonner';
 import { useProjectStore } from '../store/useProjectStore';
 import { useCharacterStore } from '../store/useCharacterStore';
 import { usePresetStore } from '../store/usePresetStore';
+import { useSettingsStore } from '../store/useSettingsStore';
 import { useUIStore } from '../store/useUIStore';
 import { Scene } from '../types/scene';
 import { SHOT_TYPES, CAMERA_MOVEMENTS } from '../data/cameraPresets';
@@ -37,15 +40,18 @@ import {
   formatCamera,
   formatCharacterSnippets,
   formatLighting,
-  resolveCharacterAliases,
+  resolveSceneCharacters,
 } from '../utils/promptAssembler';
 import { Button } from '../components/common/Button';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
+import { CopyButton } from '../components/common/CopyButton';
 import { ExternalLaunchBar } from '../components/common/ExternalLaunchBar';
+import { Modal } from '../components/common/Modal';
 import { SceneFrameDropzone } from '../components/common/SceneFrameDropzone';
 import { LoadingSpinner } from '../components/common/LoadingSpinner';
 import { AnimaticModal } from '../components/studio/AnimaticModal';
 import { ProjectSettingsModal } from '../components/studio/ProjectSettingsModal';
+import { SceneCastBar } from '../components/studio/SceneCastBar';
 import { Step3ScriptVoice } from '../components/studio/Step3ScriptVoice';
 
 export type StudioStep = 1 | 2 | 3 | 4;
@@ -101,12 +107,14 @@ export const SceneStudioPage: React.FC<SceneStudioPageProps> = ({
   } = useProjectStore();
   const { characters, loadCharacters } = useCharacterStore();
   const { customModifiers, loadCustomPresets } = usePresetStore();
+  const { getActiveProvider } = useSettingsStore();
   const { activeSceneIndex, setActiveSceneIndex, setActiveProjectId, setActivePage } = useUIStore();
 
   const [activeStep, setActiveStep] = useState<StudioStep>(initialStep);
   const [rigOpen, setRigOpen] = useState(openRigByDefault);
   const [animaticOpen, setAnimaticOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [videoFramePreviewOpen, setVideoFramePreviewOpen] = useState(false);
   const [deleteSceneTarget, setDeleteSceneTarget] = useState<Scene | null>(null);
 
   // Loading & Batch states
@@ -218,12 +226,54 @@ export const SceneStudioPage: React.FC<SceneStudioPageProps> = ({
     patchScene({ lighting: { ...scene.lighting, ...patch } });
   };
 
+  const activeProvider = getActiveProvider();
+  const missingApiKey =
+    activeProvider &&
+    activeProvider.id !== 'ollama' &&
+    activeProvider.id !== '9router' &&
+    !activeProvider.apiKey?.trim();
+
+  const effectiveSceneChars = resolveSceneCharacters(scene, projectChars);
+  const effectiveSceneCharIds = effectiveSceneChars.map((c) => c.id);
+
+  const toggleProjectCharacter = async (charId: string) => {
+    const curr = activeProject.characterIds || [];
+    const exists = curr.includes(charId);
+    const nextProjectChars = exists
+      ? curr.filter((id) => id !== charId)
+      : [...curr, charId];
+
+    // Keep explicit scene overrides tidy when removing a character from the project
+    const updatedScenes = exists
+      ? scenes.map((s) =>
+          Array.isArray(s.characterIds)
+            ? { ...s, characterIds: s.characterIds.filter((id) => id !== charId) }
+            : s
+        )
+      : scenes;
+
+    await updateProject(
+      activeProject.id,
+      { characterIds: nextProjectChars, scenes: updatedScenes },
+      { immediate: true }
+    );
+  };
+
+  const toggleSceneCharacter = async (charId: string) => {
+    const base = Array.isArray(scene.characterIds)
+      ? scene.characterIds
+      : effectiveSceneCharIds;
+    const next = base.includes(charId)
+      ? base.filter((id) => id !== charId)
+      : [...base, charId];
+    await patchScene({ characterIds: next }, true);
+  };
+
   const buildLocalAssembledPrompt = () => {
     const stylePreset = STYLE_PRESETS.find((s) => s.id === styleId);
     const moodPreset = MOODS.find((m) => m.id === moodId);
-    const matchedChars = resolveCharacterAliases(`${scene.description} ${scene.action}`, projectChars, true);
     return assembleImagePrompt({
-      characterSnippet: formatCharacterSnippets(matchedChars),
+      characterSnippet: formatCharacterSnippets(effectiveSceneChars),
       setting: scene.setting,
       action: scene.action,
       camera: scene.camera,
@@ -311,11 +361,7 @@ export const SceneStudioPage: React.FC<SceneStudioPageProps> = ({
   const generateImageForScene = async (targetScene: Scene, prevPrompt?: string) => {
     const stylePreset = STYLE_PRESETS.find((s) => s.id === styleId);
     const moodPreset = MOODS.find((m) => m.id === moodId);
-    const matchedChars = resolveCharacterAliases(
-      `${targetScene.description} ${targetScene.action}`,
-      projectChars,
-      true
-    );
+    const matchedChars = resolveSceneCharacters(targetScene, projectChars);
     const charSnippet = formatCharacterSnippets(matchedChars);
     const charImgs = matchedChars.flatMap((c) => c.referenceImages || []).slice(0, 3);
 
@@ -456,11 +502,7 @@ export const SceneStudioPage: React.FC<SceneStudioPageProps> = ({
 
   // ── Step 4 Actions ──
   const generateVideoForScene = async (targetScene: Scene, prevContinuity?: string) => {
-    const matchedChars = resolveCharacterAliases(
-      `${targetScene.description} ${targetScene.action}`,
-      projectChars,
-      true
-    );
+    const matchedChars = resolveSceneCharacters(targetScene, projectChars);
     const charSnippet = formatCharacterSnippets(matchedChars);
     const charImgs = matchedChars.flatMap((c) => c.referenceImages || []).slice(0, 3);
 
@@ -774,6 +816,21 @@ export const SceneStudioPage: React.FC<SceneStudioPageProps> = ({
         </div>
       </div>
 
+      {/* API Key Missing Banner */}
+      {missingApiKey && (
+        <div className="bf-banner bf-banner-warn">
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <KeyRound size={14} style={{ color: 'var(--accent-warning)', flexShrink: 0 }} />
+            <span>
+              No API key set for <strong>{activeProvider.name}</strong>. AI generation requires a key (<strong>Assemble Free</strong> still works offline).
+            </span>
+          </span>
+          <Button variant="secondary" size="sm" onClick={() => navigate('/settings')}>
+            Open Settings
+          </Button>
+        </div>
+      )}
+
       {/* 4-Step Sequential Tabs */}
       <nav className="studio-stepper" aria-label="Scene workflow steps">
         {STEP_LABELS.map(({ step, title }) => {
@@ -847,6 +904,22 @@ export const SceneStudioPage: React.FC<SceneStudioPageProps> = ({
           )}
 
           <div className="bf-panel" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <SceneCastBar
+              project={activeProject}
+              scene={scene}
+              allCharacters={characters}
+              activeSceneCharIds={effectiveSceneCharIds}
+              mode="story"
+              onToggleProjectChar={toggleProjectCharacter}
+              onToggleSceneChar={toggleSceneCharacter}
+              onInsertAlias={(alias) =>
+                patchScene({
+                  action: `${scene.action ? `${scene.action} ` : ''}@${alias} `,
+                })
+              }
+              onNavigateCharacters={() => navigate('/characters')}
+            />
+
             <div className="studio-form-row-3">
               <div>
                 <label className="bf-label" htmlFor="st-title">Scene Title</label>
@@ -912,31 +985,9 @@ export const SceneStudioPage: React.FC<SceneStudioPageProps> = ({
                 />
               </div>
               <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', gap: '8px', flexWrap: 'wrap' }}>
-                  <label className="bf-label" htmlFor="st-action" style={{ margin: 0 }}>
-                    Visual Action (Pose & Motion)
-                  </label>
-                  {projectChars.length > 0 && (
-                    <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
-                      {projectChars.map((c) => (
-                        <button
-                          key={c.id}
-                          type="button"
-                          onClick={() =>
-                            patchScene({
-                              action: `${scene.action ? `${scene.action} ` : ''}@${c.alias} `,
-                            })
-                          }
-                          className="bf-pill bf-pill-amber font-mono"
-                          style={{ cursor: 'pointer', fontSize: '10.5px', padding: '2px 7px' }}
-                          title={`Insert @${c.alias}`}
-                        >
-                          +@{c.alias}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
+                <label className="bf-label" htmlFor="st-action">
+                  Visual Action (Pose & Motion)
+                </label>
                 <textarea
                   id="st-action"
                   className="bf-textarea"
@@ -1154,6 +1205,60 @@ export const SceneStudioPage: React.FC<SceneStudioPageProps> = ({
           {/* Left: Prompt Controls + Editor */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <div className="bf-panel" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              {!scene.description?.trim() && !scene.setting?.trim() && !scene.action?.trim() && (
+                <div className="bf-banner" style={{ padding: '8px 11px', fontSize: '12.5px' }}>
+                  <span>Scene story is still empty — fill Step 1 or run Auto-Outline for richer prompts.</span>
+                  <Button variant="secondary" size="sm" onClick={() => setActiveStep(1)}>
+                    Go to Step 1
+                  </Button>
+                </div>
+              )}
+
+              <SceneCastBar
+                project={activeProject}
+                scene={scene}
+                allCharacters={characters}
+                activeSceneCharIds={effectiveSceneCharIds}
+                mode="image"
+                onToggleProjectChar={toggleProjectCharacter}
+                onToggleSceneChar={toggleSceneCharacter}
+                onNavigateCharacters={() => navigate('/characters')}
+              />
+
+              {/* Active Cinema Rig summary + shortcut */}
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: '8px',
+                  padding: '8px 12px',
+                  borderRadius: '8px',
+                  backgroundColor: 'var(--bg-primary)',
+                  border: '1px solid var(--border-subtle)',
+                  fontSize: '12px',
+                }}
+              >
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', color: 'var(--text-secondary)', minWidth: 0 }}>
+                  <SlidersHorizontal size={13} style={{ color: 'var(--accent-primary)', flexShrink: 0 }} />
+                  <span className="font-mono" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {scene.camera.shotType} · {scene.camera.lens?.focalLength || 35}mm f/{scene.camera.lens?.aperture || 2.8} · {scene.lighting.setup.replace(/_/g, ' ')} {scene.lighting.temperature ?? 5000}K
+                  </span>
+                </span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setRigOpen(true);
+                    setActiveStep(1);
+                  }}
+                  style={{ padding: '3px 8px', fontSize: '11.5px', color: 'var(--accent-primary)' }}
+                >
+                  Edit Rig
+                </Button>
+              </div>
+
               <div className="studio-form-row">
                 <div>
                   <label className="bf-label" htmlFor="im-style">Visual Style (Persists across scenes)</label>
@@ -1254,7 +1359,7 @@ export const SceneStudioPage: React.FC<SceneStudioPageProps> = ({
                       imagePrompt: {
                         id: scene.imagePrompt?.id || `imgp_${Date.now()}`,
                         sceneId: scene.id,
-                        characterSnippet: formatCharacterSnippets(projectChars),
+                        characterSnippet: formatCharacterSnippets(effectiveSceneChars),
                         settingDescription: scene.setting,
                         actionDescription: scene.action,
                         cameraAngle: compiledCamera,
@@ -1337,6 +1442,51 @@ export const SceneStudioPage: React.FC<SceneStudioPageProps> = ({
                 />
               </div>
 
+              {/* Negative Prompt Preview / Editor */}
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                  <label className="bf-label" htmlFor="im-neg" style={{ margin: 0 }}>
+                    Negative Prompt (synced from modules above)
+                  </label>
+                  <CopyButton
+                    text={scene.imagePrompt?.negativePrompt ?? getNegativeString()}
+                    label="Negative prompt"
+                    size="sm"
+                  />
+                </div>
+                <textarea
+                  id="im-neg"
+                  className="bf-prompt-box"
+                  rows={2}
+                  style={{ fontSize: '11.5px', minHeight: '52px' }}
+                  value={scene.imagePrompt?.negativePrompt ?? getNegativeString()}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    patchScene({
+                      imagePrompt: {
+                        ...(scene.imagePrompt || {
+                          id: `imgp_${Date.now()}`,
+                          sceneId: scene.id,
+                          characterSnippet: formatCharacterSnippets(effectiveSceneChars),
+                          settingDescription: scene.setting,
+                          actionDescription: scene.action,
+                          cameraAngle: compiledCamera,
+                          lightingSetup: compiledLighting,
+                          mood: scene.mood,
+                          artStyle: styleId,
+                          modifiers: selectedModifiers,
+                          assembledPrompt: '',
+                          aiEnhancedPrompt: null,
+                          targetGenerator: 'gemini',
+                          createdAt: new Date(),
+                        }),
+                        negativePrompt: val,
+                      },
+                    });
+                  }}
+                />
+              </div>
+
               {/* Tweak with AI */}
               <div style={{ display: 'flex', gap: '8px' }}>
                 <input
@@ -1384,6 +1534,8 @@ export const SceneStudioPage: React.FC<SceneStudioPageProps> = ({
           scene={scene}
           sceneIndex={safeIndex}
           projectChars={projectChars}
+          sceneChars={effectiveSceneChars}
+          onJumpToStep={(step) => setActiveStep(step)}
           updateScene={updateScene}
         />
       )}
@@ -1421,6 +1573,17 @@ export const SceneStudioPage: React.FC<SceneStudioPageProps> = ({
               {scene.generatedImageUrl ? 'Animating from pasted frame + Cinema Rig' : 'Paste a frame in Step 2 for tighter motion accuracy'}
             </span>
           </div>
+
+          <SceneCastBar
+            project={activeProject}
+            scene={scene}
+            allCharacters={characters}
+            activeSceneCharIds={effectiveSceneCharIds}
+            mode="video"
+            onToggleProjectChar={toggleProjectCharacter}
+            onToggleSceneChar={toggleSceneCharacter}
+            onNavigateCharacters={() => navigate('/characters')}
+          />
 
           <div className="bf-panel studio-split-grid">
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -1489,37 +1652,57 @@ export const SceneStudioPage: React.FC<SceneStudioPageProps> = ({
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
               {scene.generatedImageUrl ? (
-                <img
-                  src={scene.generatedImageUrl}
-                  alt={`Start frame scene ${scene.sceneNumber}`}
+                <button
+                  type="button"
+                  onClick={() => setVideoFramePreviewOpen(true)}
+                  title="Click to preview full frame"
                   style={{
-                    width: isVertical ? '100px' : '160px',
-                    aspectRatio: ratioCss,
-                    objectFit: 'cover',
-                    borderRadius: '8px',
+                    padding: 0,
                     border: '1px solid var(--border-default)',
-                    flexShrink: 0,
-                  }}
-                />
-              ) : (
-                <div
-                  style={{
-                    width: '100px',
-                    height: '124px',
                     borderRadius: '8px',
-                    border: '1px dashed var(--border-default)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: '11px',
-                    color: 'var(--text-muted)',
-                    textAlign: 'center',
-                    padding: '8px',
+                    overflow: 'hidden',
+                    background: 'none',
+                    cursor: 'zoom-in',
                     flexShrink: 0,
                   }}
                 >
-                  No frame yet
-                </div>
+                  <img
+                    src={scene.generatedImageUrl}
+                    alt={`Start frame scene ${scene.sceneNumber}`}
+                    style={{
+                      width: isVertical ? '100px' : '160px',
+                      aspectRatio: ratioCss,
+                      objectFit: 'cover',
+                      display: 'block',
+                    }}
+                  />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setActiveStep(2)}
+                  style={{
+                    width: '104px',
+                    height: '124px',
+                    borderRadius: '8px',
+                    border: '1px dashed var(--border-accent)',
+                    backgroundColor: 'var(--bg-primary)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '4px',
+                    fontSize: '11px',
+                    color: 'var(--accent-primary)',
+                    textAlign: 'center',
+                    padding: '8px',
+                    cursor: 'pointer',
+                    flexShrink: 0,
+                  }}
+                >
+                  <span style={{ fontWeight: 600 }}>No frame yet</span>
+                  <span style={{ color: 'var(--text-muted)' }}>Paste in Step 2 →</span>
+                </button>
               )}
               <div style={{ flex: 1 }}>
                 <label className="bf-label" htmlFor="vm-cont">Continuity Handoff</label>
@@ -1641,6 +1824,28 @@ export const SceneStudioPage: React.FC<SceneStudioPageProps> = ({
           await updateProject(activeProject.id, updates, { immediate: true });
         }}
       />
+
+      <Modal
+        isOpen={videoFramePreviewOpen}
+        onClose={() => setVideoFramePreviewOpen(false)}
+        title={`Scene ${scene.sceneNumber} Starting Frame`}
+        size="lg"
+      >
+        {scene.generatedImageUrl && (
+          <div style={{ display: 'flex', justifyContent: 'center' }}>
+            <img
+              src={scene.generatedImageUrl}
+              alt={`Scene ${scene.sceneNumber}`}
+              style={{
+                maxWidth: '100%',
+                maxHeight: '72dvh',
+                borderRadius: '8px',
+                border: '1px solid var(--border-subtle)',
+              }}
+            />
+          </div>
+        )}
+      </Modal>
 
       <ConfirmDialog
         isOpen={Boolean(deleteSceneTarget)}

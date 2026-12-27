@@ -35,6 +35,7 @@ export const IdeaGeneratorPage: React.FC = () => {
   const [decompileScriptText, setDecompileScriptText] = useState('');
   const [decompileMode, setDecompileMode] = useState<'decompile_idea' | 'decompile_modify' | 'decompile_storyboard'>('decompile_idea');
   const [decompileModifyText, setDecompileModifyText] = useState('');
+  const [saveTarget, setSaveTarget] = useState<'new' | 'active'>('new');
 
   const [isGenerating, setIsGenerating] = useState(false);
   const [generatedIdeas, setGeneratedIdeas] = useState<Idea[]>([]);
@@ -138,7 +139,7 @@ export const IdeaGeneratorPage: React.FC = () => {
   };
 
   const ensureProject = async (title: string, description: string) => {
-    if (activeProject) return activeProject;
+    if (activeProject && saveTarget === 'active') return activeProject;
     const newId = await addProject({
       name: title,
       description,
@@ -428,6 +429,22 @@ export const IdeaGeneratorPage: React.FC = () => {
             </div>
           )}
 
+          {/* Save Target selector when a project is currently active */}
+          {activeProject && (
+            <div>
+              <label className="bf-label" htmlFor="ig-target">Save Result To</label>
+              <select
+                id="ig-target"
+                className="bf-select"
+                value={saveTarget}
+                onChange={(e) => setSaveTarget(e.target.value as 'new' | 'active')}
+              >
+                <option value="new">Create New Project (recommended)</option>
+                <option value="active">Overwrite Active Project: {activeProject.name}</option>
+              </select>
+            </div>
+          )}
+
           <Button
             variant="primary"
             fullWidth
@@ -496,7 +513,9 @@ export const IdeaGeneratorPage: React.FC = () => {
                         handleUseIdea(idea);
                       }}
                     >
-                      {activeProject ? 'Apply to Active Project' : 'Create Project & Open Studio'}
+                      {activeProject && saveTarget === 'active'
+                        ? `Overwrite "${activeProject.name}"`
+                        : 'Create Project & Open Studio'}
                     </Button>
                   </div>
                 </div>

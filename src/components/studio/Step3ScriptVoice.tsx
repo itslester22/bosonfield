@@ -19,7 +19,7 @@ import { Character } from '../../types/character';
 import { aiClient } from '../../api/client';
 import {
   formatCharacterSnippets,
-  resolveCharacterAliases,
+  resolveSceneCharacters,
 } from '../../utils/promptAssembler';
 import { Button } from '../common/Button';
 import { CopyButton } from '../common/CopyButton';
@@ -30,6 +30,8 @@ interface Step3ScriptVoiceProps {
   scene: Scene;
   sceneIndex: number;
   projectChars: Character[];
+  sceneChars: Character[];
+  onJumpToStep?: (step: 1 | 2 | 3 | 4) => void;
   updateScene: (
     projectId: string,
     sceneId: string,
@@ -181,6 +183,8 @@ export const Step3ScriptVoice: React.FC<Step3ScriptVoiceProps> = ({
   scene,
   sceneIndex,
   projectChars,
+  sceneChars,
+  onJumpToStep,
   updateScene,
 }) => {
   const [isGenerating, setIsGenerating] = useState(false);
@@ -280,11 +284,10 @@ export const Step3ScriptVoice: React.FC<Step3ScriptVoiceProps> = ({
   };
 
   const generateOneScript = async (targetScene: Scene) => {
-    const matchedChars = resolveCharacterAliases(
-      `${targetScene.description} ${targetScene.action}`,
-      projectChars,
-      true
-    );
+    const matchedChars =
+      targetScene.id === scene.id
+        ? sceneChars
+        : resolveSceneCharacters(targetScene, projectChars);
     const charSnippet = formatCharacterSnippets(matchedChars);
     const charImgs = matchedChars.flatMap((c) => c.referenceImages || []).slice(0, 3);
     const res = await aiClient.generateScript({
@@ -668,7 +671,7 @@ export const Step3ScriptVoice: React.FC<Step3ScriptVoiceProps> = ({
 
         {/* Right: Visual reference + Browser TTS + Advanced Kokoro Disclosure */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          {scene.generatedImageUrl && (
+          {scene.generatedImageUrl ? (
             <div className="bf-panel" style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
               <img
                 src={scene.generatedImageUrl}
@@ -688,6 +691,17 @@ export const Step3ScriptVoice: React.FC<Step3ScriptVoiceProps> = ({
                 </div>
                 Generate Script sends this pasted frame to your vision-capable model so timing matches what is on screen.
               </div>
+            </div>
+          ) : (
+            <div className="bf-panel" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: '12.5px', color: 'var(--text-muted)' }}>
+                No frame pasted yet — optional, but pasting one lets AI align dialogue to the visual.
+              </span>
+              {onJumpToStep && (
+                <Button variant="secondary" size="sm" onClick={() => onJumpToStep(2)}>
+                  Paste Frame (Step 2)
+                </Button>
+              )}
             </div>
           )}
 

@@ -15,6 +15,7 @@ export interface Scene {
   action: string;
   mood: string;
   duration: number; // seconds (default: 10)
+  characterIds?: string[]; // Optional per-scene cast override (undefined = auto from @alias/project cast)
 
   // Generated content
   imagePrompt: ImagePrompt | null;
