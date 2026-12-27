@@ -530,15 +530,25 @@ ${params.continuityNote ? `Continuity from previous scene: ${params.continuityNo
     characterSnippet?: string;
     characterImages?: string[];
     sceneImage?: string;
+    customDirection?: string;
+    setting?: string;
+    mood?: string;
+    duration?: number;
+    previousNarration?: string;
   }): Promise<Omit<SceneScript, 'id' | 'sceneId' | 'createdAt'>> {
+    const duration = params.duration || 10;
+    const maxWords = Math.max(8, Math.round(duration * 2.5));
     const promptMessage = `
-Write a 10-second narration script for Scene ${params.sceneNumber} in style "${params.narrationStyle}":
+Write a ${duration}-second narration script for Scene ${params.sceneNumber} in style "${params.narrationStyle}":
 Description: ${params.sceneDescription}
+${params.setting ? `Setting: ${params.setting}` : ''}
 Visual Action: ${params.action}
+${params.mood ? `Mood: ${params.mood}` : ''}
 ${params.characterSnippet ? `Character details: ${params.characterSnippet}` : ''}
+${params.previousNarration ? `Previous Scene Narration (continue smoothly from this): "${params.previousNarration}"` : ''}
 ${params.sceneImage ? '[Generated STILL scene frame attached — align tone and pacing with the exact image]' : ''}
-
-Ensure narration is strictly 25 words or less!
+${params.customDirection ? `\nUSER VOICEOVER DIRECTION (HIGHEST PRIORITY — FOLLOW CLOSELY):\n${params.customDirection}\n` : ''}
+Ensure narration is strictly ${maxWords} words or less!
 `;
 
     const userContent = this.buildUserContent(promptMessage, params.characterImages, params.sceneImage);

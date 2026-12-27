@@ -14,5 +14,6 @@ export interface SceneScript {
   transition: string;
   emotionLevel: number; // 1-10
   narrationStyle: NarrationStyle;
+  customDirection?: string; // Optional user brief guiding what the VO should say
   createdAt: Date;
 }

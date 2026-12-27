@@ -191,6 +191,8 @@ export const Step3ScriptVoice: React.FC<Step3ScriptVoiceProps> = ({
   const [batchProgress, setBatchProgress] = useState<{ done: number; total: number } | null>(null);
   const cancelBatchRef = useRef(false);
   const [showCompileModal, setShowCompileModal] = useState(false);
+  const [tweakQuery, setTweakQuery] = useState('');
+  const [isTweaking, setIsTweaking] = useState(false);
 
   // Browser TTS + Fixed Table Read ref
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
@@ -266,6 +268,7 @@ export const Step3ScriptVoice: React.FC<Step3ScriptVoiceProps> = ({
     transition: '',
     emotionLevel: 6,
     narrationStyle: 'dramatic' as NarrationStyle,
+    customDirection: '',
     createdAt: new Date(),
   };
 
@@ -290,14 +293,24 @@ export const Step3ScriptVoice: React.FC<Step3ScriptVoiceProps> = ({
         : resolveSceneCharacters(targetScene, projectChars);
     const charSnippet = formatCharacterSnippets(matchedChars);
     const charImgs = matchedChars.flatMap((c) => c.referenceImages || []).slice(0, 3);
+    const targetIdx = project.scenes.findIndex((s) => s.id === targetScene.id);
+    const previousNarration =
+      targetIdx > 0 ? project.scenes[targetIdx - 1]?.script?.narration?.trim() || undefined : undefined;
+    const savedDirection = targetScene.script?.customDirection || '';
+
     const res = await aiClient.generateScript({
       sceneNumber: targetScene.sceneNumber,
       sceneDescription: targetScene.description || targetScene.title,
+      setting: targetScene.setting,
       action: targetScene.action,
+      mood: targetScene.mood,
+      duration: targetScene.duration,
       narrationStyle: targetScene.script?.narrationStyle || script.narrationStyle,
       characterSnippet: charSnippet,
       characterImages: charImgs,
       sceneImage: targetScene.generatedImageUrl || undefined,
+      previousNarration,
+      customDirection: savedDirection.trim() || undefined,
     });
     await updateScene(
       project.id,
@@ -305,6 +318,7 @@ export const Step3ScriptVoice: React.FC<Step3ScriptVoiceProps> = ({
       {
         script: {
           ...res,
+          customDirection: savedDirection,
           id: targetScene.script?.id || `scrp_${Date.now()}_${targetScene.sceneNumber}`,
           sceneId: targetScene.id,
           createdAt: new Date(),
@@ -312,6 +326,24 @@ export const Step3ScriptVoice: React.FC<Step3ScriptVoiceProps> = ({
       },
       { immediate: true }
     );
+  };
+
+  const handleTweakNarration = async () => {
+    const current = script.narration.trim();
+    const instruction = tweakQuery.trim();
+    if (!current || !instruction || isTweaking) return;
+    setIsTweaking(true);
+    const toastId = toast.loading('Tweaking narration…');
+    try {
+      const updated = await aiClient.tweakPrompt(current, instruction, 'script');
+      patchScript({ narration: updated });
+      setTweakQuery('');
+      toast.success('Narration updated.', { id: toastId });
+    } catch (err: any) {
+      toast.error(err.message || 'Tweak failed.', { id: toastId });
+    } finally {
+      setIsTweaking(false);
+    }
   };
 
   const handleGenerate = async () => {
@@ -505,9 +537,21 @@ export const Step3ScriptVoice: React.FC<Step3ScriptVoiceProps> = ({
     }
   };
 
+  const maxWords = Math.max(8, Math.round((scene.duration || 10) * 2.5));
   const wordCount = script.narration.trim().split(/\s+/).filter(Boolean).length;
   const estDuration = Number((wordCount * 0.4).toFixed(1));
-  const overBudget = wordCount > 25 || estDuration > scene.duration;
+  const overBudget = wordCount > maxWords || estDuration > scene.duration;
+  const prevNarration =
+    sceneIndex > 0 ? project.scenes[sceneIndex - 1]?.script?.narration?.trim() : '';
+  const sourcePills = [
+    (scene.description?.trim() || scene.title) ? 'Story' : null,
+    scene.setting?.trim() ? 'Setting' : null,
+    scene.mood?.trim() ? 'Mood' : null,
+    sceneChars.length > 0 ? `Cast: ${sceneChars.map((c) => `@${c.alias}`).join(', ')}` : null,
+    scene.generatedImageUrl ? 'Pasted Frame' : null,
+    prevNarration ? `Prev Scene VO` : null,
+    script.customDirection?.trim() ? 'Direction' : null,
+  ].filter(Boolean) as string[];
   const compiledText = project.scenes
     .map((s) => `[Scene ${s.sceneNumber}: ${s.title}]\n${s.script?.narration || '(empty)'}`)
     .join('\n\n');
@@ -561,7 +605,7 @@ export const Step3ScriptVoice: React.FC<Step3ScriptVoiceProps> = ({
         </div>
 
         <span className={`bf-pill ${overBudget ? 'bf-pill-red' : wordCount > 0 ? 'bf-pill-green' : ''}`}>
-          {wordCount} / 25 words · ~{estDuration}s / {scene.duration}s
+          {wordCount} / {maxWords} words · ~{estDuration}s / {scene.duration}s
         </span>
       </div>
 
@@ -599,6 +643,35 @@ export const Step3ScriptVoice: React.FC<Step3ScriptVoiceProps> = ({
           </div>
 
           <div>
+            <label className="bf-label" htmlFor="sc-direction">
+              Voiceover Direction (Optional)
+            </label>
+            <textarea
+              id="sc-direction"
+              className="bf-textarea"
+              rows={2}
+              style={{ minHeight: '60px', fontSize: '12.5px' }}
+              placeholder="Optional: guide what the voiceover should say (e.g. 1st-person inner thought, spoken dialogue, mention a specific clue, keep it mysterious…)"
+              value={script.customDirection || ''}
+              onChange={(e) => patchScript({ customDirection: e.target.value })}
+            />
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '5px', marginTop: '6px' }}>
+              <span style={{ fontSize: '11px', color: 'var(--text-muted)', marginRight: '2px' }}>
+                Sources sent to AI:
+              </span>
+              {sourcePills.map((src) => (
+                <span
+                  key={src}
+                  className={`bf-pill ${src === 'Direction' ? 'bf-pill-amber' : ''}`}
+                  style={{ fontSize: '10.5px', padding: '1px 7px' }}
+                >
+                  {src}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
               <label className="bf-label" htmlFor="sc-narration" style={{ margin: 0 }}>
                 Voiceover Narration (Scene {scene.sceneNumber})
@@ -613,6 +686,28 @@ export const Step3ScriptVoice: React.FC<Step3ScriptVoiceProps> = ({
               value={script.narration}
               onChange={(e) => patchScript({ narration: e.target.value })}
             />
+          </div>
+
+          {/* Tweak with AI */}
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <input
+              className="bf-input"
+              style={{ fontSize: '12.5px' }}
+              placeholder="Tweak narration (e.g. switch to 1st-person, make it punchier, drop the last line)…"
+              value={tweakQuery}
+              onChange={(e) => setTweakQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') handleTweakNarration();
+              }}
+            />
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={handleTweakNarration}
+              disabled={!script.narration.trim() || !tweakQuery.trim() || isTweaking}
+            >
+              {isTweaking ? '…' : 'Tweak'}
+            </Button>
           </div>
 
           <div className="studio-form-row">
