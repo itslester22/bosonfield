@@ -9,6 +9,11 @@ export const StatusBar: React.FC = () => {
   const { tokensUsed } = useAIStore();
 
   const provider = getActiveProvider();
+  const modelLabel = provider?.model?.trim() || 'No model';
+  const hasKeyOrLocal =
+    provider?.id === 'ollama' ||
+    provider?.id === '9router' ||
+    Boolean(provider?.apiKey?.trim());
 
   const statusMeta = (() => {
     switch (connectionStatus) {
@@ -19,7 +24,10 @@ export const StatusBar: React.FC = () => {
       case 'fail':
         return { color: 'var(--accent-danger)', text: 'Connection error' };
       default:
-        return { color: 'var(--text-muted)', text: 'No API key' };
+        return {
+          color: 'var(--text-muted)',
+          text: hasKeyOrLocal && !provider?.model?.trim() ? 'No model set' : 'No API key',
+        };
     }
   })();
 
@@ -52,7 +60,7 @@ export const StatusBar: React.FC = () => {
             }}
           />
           <span style={{ color: 'var(--text-primary)', fontWeight: 500 }}>
-            {provider?.model || 'No model'}
+            {modelLabel}
           </span>
           <span style={{ color: 'var(--text-muted)' }}>·</span>
           <span style={{ color: connectionStatus === 'fail' ? 'var(--accent-danger)' : 'var(--text-secondary)' }}>

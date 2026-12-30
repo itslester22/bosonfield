@@ -272,7 +272,13 @@ export const SettingsPage: React.FC = () => {
             <div className="studio-form-row">
               <div>
                 <label className="bf-label" htmlFor="set-model">Model ID</label>
-                <input id="set-model" className="bf-input font-mono" value={model} onChange={(e) => setModel(e.target.value)} />
+                <input
+                  id="set-model"
+                  className="bf-input font-mono"
+                  placeholder="Enter model ID (e.g. gemini-3.8-flash, gemini-3.5-flash-lite, llama3)"
+                  value={model}
+                  onChange={(e) => setModel(e.target.value)}
+                />
               </div>
               <div>
                 <label className="bf-label" htmlFor="set-name">Display Label</label>
@@ -362,7 +368,7 @@ export const SettingsPage: React.FC = () => {
               <ol style={{ margin: 0, paddingLeft: '18px', color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: '4px' }}>
                 <li>Open Google AI Studio and create a free API key.</li>
                 <li>Paste it into the API Key field on the left.</li>
-                <li>Keep model set to <code className="font-mono">gemini-2.5-flash</code> and click <strong>Save & Test</strong>.</li>
+                <li>Keep model set to <code className="font-mono">gemini-3.8-flash</code> (or use <code className="font-mono">gemini-3.5-flash-lite</code> for higher free daily limits) and click <strong>Save & Test</strong>.</li>
               </ol>
               <a
                 href="https://aistudio.google.com/apikey"

@@ -160,6 +160,12 @@ export class AIClient {
     const provider = this.getProvider();
     const settingsStore = useSettingsStore.getState();
 
+    if (!provider.model?.trim()) {
+      const msg = 'No AI model configured. Open Settings and enter a Model ID first.';
+      settingsStore.setConnectionStatus('fail', msg);
+      throw new Error(msg);
+    }
+
     const body = {
       model: provider.model,
       messages,
@@ -250,6 +256,12 @@ export class AIClient {
   ): Promise<string> {
     const provider = this.getProvider();
     const settingsStore = useSettingsStore.getState();
+
+    if (!provider.model?.trim()) {
+      const msg = 'No AI model configured. Open Settings and enter a Model ID first.';
+      settingsStore.setConnectionStatus('fail', msg);
+      throw new Error(msg);
+    }
 
     const body = {
       model: provider.model,

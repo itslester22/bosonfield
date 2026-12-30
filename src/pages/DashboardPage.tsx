@@ -76,11 +76,12 @@ export const DashboardPage: React.FC = () => {
   }, [loadProjects, loadCharacters, setActiveProjectId, setActiveProject, setActivePage]);
 
   const activeProvider = getActiveProvider();
-  const needsApiKey =
+  const needsApiSetup =
     activeProvider &&
-    activeProvider.id !== 'ollama' &&
-    activeProvider.id !== '9router' &&
-    !activeProvider.apiKey?.trim();
+    ((activeProvider.id !== 'ollama' &&
+      activeProvider.id !== '9router' &&
+      !activeProvider.apiKey?.trim()) ||
+      !activeProvider.model?.trim());
 
   const dismissBanner = () => {
     setBannerDismissed(true);
@@ -251,7 +252,7 @@ export const DashboardPage: React.FC = () => {
         <section
           className="bf-panel"
           style={{
-            borderColor: needsApiKey ? 'var(--border-accent)' : 'var(--border-default)',
+            borderColor: needsApiSetup ? 'var(--border-accent)' : 'var(--border-default)',
             backgroundColor: 'var(--bg-elevated)',
             position: 'relative',
           }}

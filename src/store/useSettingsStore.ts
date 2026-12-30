@@ -55,6 +55,7 @@ function deriveInitialStatus(settings: AppSettings): ConnectionStatus {
     settings.api.providers.find((p) => p.id === settings.api.activeProviderId) ||
     settings.api.providers[0];
   if (!provider) return 'idle';
+  if (!provider.model?.trim()) return 'idle';
   if (provider.id === 'ollama' || provider.id === '9router') return 'ready';
   return provider.apiKey?.trim() ? 'ready' : 'idle';
 }
@@ -178,6 +179,11 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       const error = 'API key is required.';
       set({ connectionStatus: 'fail', connectionError: error, lastTestedAt: Date.now() });
       return { success: false, model: provider.model, error };
+    }
+    if (!provider.model?.trim()) {
+      const error = 'Model ID is required. Enter a model name in Settings.';
+      set({ connectionStatus: 'fail', connectionError: error, lastTestedAt: Date.now() });
+      return { success: false, model: '', error };
     }
 
     try {

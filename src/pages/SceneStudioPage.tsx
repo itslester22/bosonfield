@@ -317,6 +317,8 @@ export const SceneStudioPage: React.FC<SceneStudioPageProps> = ({
     activeProvider.id !== 'ollama' &&
     activeProvider.id !== '9router' &&
     !activeProvider.apiKey?.trim();
+  const missingModel = activeProvider && !activeProvider.model?.trim();
+  const missingApiSetup = Boolean(missingApiKey || missingModel);
 
   const effectiveSceneChars = resolveSceneCharacters(scene, projectChars);
   const effectiveSceneCharIds = effectiveSceneChars.map((c) => c.id);
@@ -1033,13 +1035,17 @@ export const SceneStudioPage: React.FC<SceneStudioPageProps> = ({
         </div>
       </div>
 
-      {/* API Key Missing Banner */}
-      {missingApiKey && (
+      {/* API Key / Model Missing Banner */}
+      {missingApiSetup && (
         <div className="bf-banner bf-banner-warn">
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
             <KeyRound size={14} style={{ color: 'var(--accent-warning)', flexShrink: 0 }} />
             <span>
-              No API key set for <strong>{activeProvider.name}</strong>. AI generation requires a key (<strong>Assemble Free</strong> still works offline).
+              {missingApiKey && missingModel
+                ? <>No API key or Model ID set for <strong>{activeProvider.name}</strong>. AI generation requires both (<strong>Assemble Free</strong> still works offline).</>
+                : missingModel
+                ? <>No Model ID set for <strong>{activeProvider.name}</strong>. Enter one in Settings for AI generation (<strong>Assemble Free</strong> still works offline).</>
+                : <>No API key set for <strong>{activeProvider.name}</strong>. AI generation requires a key (<strong>Assemble Free</strong> still works offline).</>}
             </span>
           </span>
           <Button variant="secondary" size="sm" onClick={() => navigate('/settings')}>

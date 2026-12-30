@@ -64,6 +64,8 @@ export const IdeaGeneratorPage: React.FC = () => {
     activeProvider.id !== 'ollama' &&
     activeProvider.id !== '9router' &&
     !activeProvider.apiKey?.trim();
+  const missingModel = activeProvider && !activeProvider.model?.trim();
+  const missingSetup = Boolean(missingKey || missingModel);
 
   const selectedCharacters = characters.filter((c) => selectedCharIds.includes(c.id));
   const multiCharDesc = formatCharacterSnippets(selectedCharacters);
@@ -297,13 +299,17 @@ export const IdeaGeneratorPage: React.FC = () => {
         </p>
       </div>
 
-      {missingKey && (
+      {missingSetup && (
         <div className="bf-banner bf-banner-warn">
           <span>
-            No API key configured for <strong>{activeProvider.name}</strong>. Add a free Gemini key in Settings to generate ideas.
+            {missingKey && missingModel
+              ? <>No API key or Model ID configured for <strong>{activeProvider.name}</strong>. Add them in Settings to generate ideas.</>
+              : missingModel
+              ? <>No Model ID configured for <strong>{activeProvider.name}</strong>. Enter one in Settings to generate ideas.</>
+              : <>No API key configured for <strong>{activeProvider.name}</strong>. Add a free Gemini key in Settings to generate ideas.</>}
           </span>
           <Button variant="secondary" size="sm" icon={<KeyRound size={13} />} onClick={() => navigate('/settings')}>
-            Configure Key
+            {missingKey ? 'Configure Key' : 'Open Settings'}
           </Button>
         </div>
       )}
