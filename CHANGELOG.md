@@ -4,6 +4,26 @@ All notable changes to the Bosonfield (formerly Director Studio) application are
 
 ---
 
+## [2.0.0] - 2026-12-30
+
+### Added
+- **Unified 4-Step Scene Studio:** Consolidated scattered project screens into a single sequential studio (`Story & Cinema Rig` → `Image Prompt & Frame` → `Script & Voice` → `Video Motion`) with a filmstrip scene rail, completion dots, side-by-side frame dropzone (`Ctrl+V` paste / upload), Animatic playback modal, and split-screen responsive layout.
+- **One-Prompt Story Builder & Prompt Deck:** Build custom scene counts (`2–12`) from a single prompt with dynamic story arcs, inline Visual Style & Cast toggles, live progress + Cancel, optional one-pass Image Prompt & Voiceover Script generation, shrinking warnings that preserve frames/videos on kept scenes, and a Ready-to-Copy Prompt Deck (`Copy All Prompts`, `Copy & Open Gemini`). Added matching scene-count selectors to New Project and Idea / Script Decompiler.
+- **Cast Reference Copy & Stale-Prompt Detection:** Added a visible per-scene Cast bar across Steps 1, 2, and 4, 1-click **Copy Cast Reference Image** (PNG clipboard copy) and **Copy Frame** buttons, mandatory character identity prompt rules, and stale-prompt warning banners when cast, story, style, or Cinema Rig change.
+- **3-Tab Voiceover Studio & Kokoro Launcher:** Redesigned Step 3 with optional **Voiceover Direction**, source pills, narration tweak bar, and three tabs (`AI Web Voice` with repeat-bot + OBS guide, `Browser Preview`, and `Local Kokoro TTS` with live status detection and 1-click Pinokio launcher via `/api/tts/kokoro`).
+- **Video Clip Upload & Auto Last-Frame Handoff:** Added IndexedDB `sceneVideos` storage (Dexie v2), per-scene video upload, automatic sharpest non-fade final-frame extraction for seamless next-scene continuity, manual timeline frame picker modal, and video clip playback inside Animatic.
+- **Multi-Model Video Motion Output:** Expanded Step 4 motion prompt cards to include **Google Veo 3**, **Kling 2.x**, **Wan 2.2 / LTX-2.5**, **Runway Gen-3**, and **Universal Prompt** with clearer generator guidance.
+- **Sample Project & Onboarding:** Seeded a complete vertical sample project (**Neon Rain: The Last Courier**) with **Kael Vance (`@kael`)** so first-time users can explore immediately, plus a dismissible 3-step Quick Start banner and multimodal Copilot drawer.
+
+### Fixed
+- **Dev CORS Proxy Hardening:** Added preflight `OPTIONS` handling, error/abort guards, and `accept-encoding: identity` forwarding in `vite.config.ts` to prevent gzip corruption on proxied LLM responses.
+- **Theme, Controls & Save Reliability:** Refined dark Cinema Editing Bay charcoal + amber theme and light theme, migrated modals to native `<dialog>`, added 350ms debounced IndexedDB saves with `beforeunload` flush, removed background polling calls, and fixed real token usage tracking.
+
+### Changed
+- **Repository Cleanup:** Removed obsolete pre-overhaul manual prompt starter folders (`character/`, `output/`, `prompts/`, `templates/`), `QUICK_START.md`, `TODO.md`, and legacy storyboard screenshots; refreshed `README.md` and desktop screenshots.
+
+---
+
 ## [1.0.0] - 2026-07-05
 
 ### Added

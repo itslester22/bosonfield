@@ -1,2 +1,0 @@
-Place your skeleton character image here.
-Rename it to skeleton.png (or skeleton.jpg).
